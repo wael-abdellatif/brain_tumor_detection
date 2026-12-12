@@ -1,0 +1,5 @@
+{
+  "architecture": "ResNet50",
+  "input_size": [224, 224],
+  "preprocess": "resnet50.preprocess_input"
+}

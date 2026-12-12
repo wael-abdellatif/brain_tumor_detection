@@ -1,0 +1,27 @@
+# Python environments
+brain_tumor_env/
+.venv/
+venv/
+.env
+
+# Datasets and sample images (kept local)
+dataset/
+test_samples/
+
+# Large model artifacts (trained weights)
+models/*.h5
+models/*.keras
+*.h5
+*.pt
+*.pth
+*.onnx
+
+# Python / notebooks
+__pycache__/
+*.pyc
+*.pyo
+.ipynb_checkpoints/
+
+# OS files
+.DS_Store
+Thumbs.db

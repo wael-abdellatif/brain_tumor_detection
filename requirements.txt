@@ -1,0 +1,12 @@
+tensorflow
+numpy
+pandas
+pyarrow
+matplotlib
+seaborn
+scikit-learn
+streamlit
+pillow
+ipykernel
+nbformat
+opencv-python-headless

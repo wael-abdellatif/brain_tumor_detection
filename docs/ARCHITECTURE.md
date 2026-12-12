@@ -1,0 +1,82 @@
+# Technical Architecture & Model Specifications
+
+This document describes the modular architecture, preprocessing contracts, model artifacts, shared utilities, and training workflows of the **Brain Tumor MRI Detection, Classification & Segmentation** system.
+
+---
+
+## 1. End-to-End Inference Flow (`app/app.py`)
+
+1. **Image Ingestion & Optional Contrast Enhancement**
+   - Accepts `JPG`, `JPEG`, `PNG`, and `WEBP` brain MRI slices via `st.file_uploader`.
+   - Optionally applies **CLAHE** (`utils/segmentation.py::apply_clahe`) on the LAB luminance (`L`) channel (`clipLimit=2.0`, `tileGridSize=(8, 8)`) when enabled in the sidebar.
+2. **Stage 1 — 4-Class Classification (`utils/gradcam.py::preprocess_for_classifier`)**
+   - Converts the input MRI to RGB and resizes it to `224×224×3` (read from `models/classifier_meta.json`).
+   - Applies `keras.applications.resnet50.preprocess_input` (ImageNet channel-wise mean subtraction in BGR order).
+   - Evaluates `models/resnet50_classifier.keras` and maps the predicted index through `models/class_indices.json` (`glioma`, `meningioma`, `notumor`, `pituitary`).
+3. **Stage 2 — Visual Explainability (`utils/gradcam.py`)**
+   - `find_last_conv_layer` automatically locates the deepest `Conv2D` or `DepthwiseConv2D` layer (`conv5_block3_3_conv` in ResNet50).
+   - `make_gradcam_heatmap` computes class-specific gradients via `tf.GradientTape`, spatially pools feature-map gradients, and normalizes the activation map to `[0, 1]`.
+   - `overlay_gradcam` blends an `inferno` saliency heatmap onto the MRI using the configurable sidebar opacity slider (default `alpha=0.45`). A standalone `apply_gradcam` helper is also provided for batch notebook visualization.
+4. **Stage 3 — Pixel-Level Tumor Segmentation (`utils/segmentation.py`)**
+   - When `models/unet_segmentation.keras` is available (by default skipped when `pred_label == "notumor"` unless toggled off in the sidebar), `segment_tumor_unet` runs pixel-level segmentation:
+     - Converts the MRI to `160×160×1` grayscale (`seg_model.input_shape`).
+     - Applies **per-image min-max normalization** `(arr - min) / (max - min + 1e-8)` so 8-bit and higher-bit scans share an identical `[0, 1]` scale.
+     - Predicts the tumor probability map, resizes it to `224×224`, and thresholds it at the sidebar slider (default `0.50`, range `0.25–0.85`).
+     - `draw_mask_overlay` renders the semi-transparent cyan mask, extracts OpenCV external contours, and computes **Highlighted Area (%)** and **Detected Regions**.
+   - If `unet_segmentation.keras` is absent, the app falls back to **Grad-CAM ROI Localization** (`extract_gradcam_roi`, default threshold `0.55`).
+5. **Diagnostic Report Export (`app/app.py::build_diagnostic_report_png`)**
+   - Composites the Input MRI, Grad-CAM Saliency, Segmentation/ROI Overlay, predicted class and confidence, full class probability summary, and research disclaimer into a downloadable PNG (`brain_mri_report_<pred_label>.png`).
+
+---
+
+## 2. Model Artifacts (`models/`)
+
+| File | Role | Input Shape | Preprocessing Contract |
+|---|---|---|---|
+| `resnet50_classifier.keras` | Production 4-class ResNet50 classifier (**98.01%** test acc) | `(None, 224, 224, 3)` | `keras.applications.resnet50.preprocess_input` |
+| `unet_segmentation.keras` | 4-level Encoder–Decoder U-Net tumor mask segmenter | `(None, 160, 160, 1)` | Per-image `[0, 1]` min-max grayscale |
+| `classifier_meta.json` | Declares `architecture`, `input_size`, and `preprocess` | — | JSON |
+| `class_indices.json` | Maps class names (`glioma`, `meningioma`, `notumor`, `pituitary`) to indices | — | JSON |
+
+### Model Design Summary
+
+- **ResNet50 Classifier (`03_resnet50_classification_training.ipynb`):**
+  - ImageNet-pretrained `ResNet50` backbone (`include_top=False`) followed by `GlobalAveragePooling2D`, `BatchNormalization`, `Dense`/`Dropout` layers, and a 4-unit `softmax` output.
+  - Trained in two phases with balanced class weights: Phase 1 head warmup (`lr=1e-3`, up to 12 epochs) followed by Phase 2 fine-tuning of the top 40 layers (`lr=1e-4`, up to 20 epochs) with `EarlyStopping`, `ModelCheckpoint`, and `ReduceLROnPlateau`.
+- **4-Level U-Net Segmenter (`04_unet_segmentation_training.ipynb`):**
+  - Symmetric encoder–decoder (`32 → 64 → 128 → 256 → 512` bottleneck → `256 → 128 → 64 → 32`) using double `Conv2D(3×3) + BatchNormalization + ReLU` blocks, `MaxPooling2D(2)`, `UpSampling2D(2)` with skip concatenations, and a `1×1` sigmoid mask output.
+  - Trained on `160×160` Figshare MRI slices and binary tumor masks using a combined `0.5 * BCE + 0.5 * (1 - Dice)` loss (`dice_bce_loss`) and monitored with Dice and IoU coefficients.
+
+---
+
+## 3. Shared Utilities (`utils/`)
+
+- **`utils/gradcam.py`**
+  - `preprocess_for_classifier(img, img_size=(224, 224))`
+  - `find_last_conv_layer(model)`
+  - `make_gradcam_heatmap(img_array, model, last_conv_layer_name, pred_index=None)`
+  - `overlay_gradcam(original_img, heatmap, alpha=0.45, img_size=(224, 224), cmap_name="inferno")`
+  - `apply_gradcam(model, img_path, img_size=(224, 224), alpha=0.45)`
+- **`utils/segmentation.py`**
+  - `apply_clahe(img)`
+  - `draw_mask_overlay(base_rgb, binary_mask, color=(0, 229, 255), alpha=0.38)`
+  - `segment_tumor_unet(seg_model, img, threshold=0.5, display_size=(224, 224))`
+  - `extract_gradcam_roi(img, heatmap, threshold=0.55, display_size=(224, 224))`
+
+---
+
+## 4. Training & Evaluation Notebooks (`notebooks/`)
+
+| Notebook | Environment | Purpose |
+|---|---|---|
+| `01_exploratory_data_analysis.ipynb` | Local | Class balance, image resolution distribution, and pixel intensity EDA |
+| `02_data_preprocessing.ipynb` | Local | ResNet50 data augmentation, balanced class-weight computation, and `config.json` export |
+| `03_resnet50_classification_training.ipynb` | Google Colab T4 / Local | Two-phase ResNet50 training, evaluation, confusion matrix, and artifact export |
+| `04_unet_segmentation_training.ipynb` | Google Colab T4 / Local | 4-level U-Net training on Figshare MRI masks (`dice_bce_loss`) and Dice/IoU evaluation |
+| `05_model_evaluation_and_gradcam.ipynb` | Local | Full test-set evaluation, Grad-CAM visual verification, and U-Net sample segmentation check |
+
+### Runtime & Theme Configuration
+
+- **`.streamlit/config.toml`:** Configures the dark theme (`#0a0a0f` background, `#0f0f1a` secondary surface, `#00e5ff` cyan accent, `#e8e8f0` text).
+- **`packages.txt`:** Declares `libgl1` for headless OpenCV (`opencv-python-headless`) in Linux container deployments.
+- **`run_app.bat`:** Launches Streamlit on port `8501` using `brain_tumor_env\Scripts\python.exe`.

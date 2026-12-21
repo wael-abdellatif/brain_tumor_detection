@@ -1,170 +1,160 @@
-# Brain Tumor MRI Detection, Classification & Segmentation
+<div align="center">
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![TensorFlow](https://img.shields.io/badge/TensorFlow-Keras-FF6F00?style=for-the-badge&logo=tensorflow&logoColor=white)
-![Streamlit](https://img.shields.io/badge/Streamlit-Web_App-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)
-![Accuracy](https://img.shields.io/badge/Test_Accuracy-98.01%25-00E5FF?style=for-the-badge)
-![Segmentation](https://img.shields.io/badge/Segmentation-4--Level_U--Net-7EE787?style=for-the-badge)
+# Brain Tumor MRI Analysis
 
-An end-to-end medical imaging AI system for **automated brain tumor classification, visual explainability (Grad-CAM), and pixel-level tumor segmentation (U-Net)** from T1-weighted MRI scans, deployed via an interactive **Streamlit** web application.
+Classify a brain MRI scan, see what the model looked at, and outline the tumor, all in one step.
 
----
+[![Python](https://img.shields.io/badge/Python-3.11-1F2A36?style=flat-square&logo=python&logoColor=F0B44C)](https://www.python.org/)
+[![TensorFlow](https://img.shields.io/badge/TensorFlow-Keras-1F2A36?style=flat-square&logo=tensorflow&logoColor=F0B44C)](https://www.tensorflow.org/)
+[![Streamlit](https://img.shields.io/badge/Streamlit-App-1F2A36?style=flat-square&logo=streamlit&logoColor=F0B44C)](https://streamlit.io/)
+[![Test accuracy](https://img.shields.io/badge/Test_accuracy-98.01%25-F0B44C?style=flat-square)](#results)
+[![Median Dice](https://img.shields.io/badge/U--Net_median_Dice-86.4%25-F0B44C?style=flat-square)](#results)
 
-## Visual Pipeline Showcase
+[Get started](#get-started) | [Results](#results) | [How it works](#how-it-works) | [Notebooks](#notebooks) | [Team](#team) | [Architecture](docs/ARCHITECTURE.md)
 
-![Brain Tumor MRI Pipeline Showcase](assets/pipeline_showcase.png)
+<img src="docs/screenshots/app-segmentation.png" alt="The app showing a meningioma found on an axial MRI scan, with the tumor outlined in amber" width="900">
 
----
+</div>
 
-## Key Capabilities
+## What it does
 
-- **4-Class MRI Classification (`ResNet50`):** Classifies brain MRI scans into **Glioma**, **Meningioma**, **Pituitary Tumor**, or **No Tumor** with **98.01% test accuracy** (weighted F1: **98.00%**).
-- **Visual Explainability (`Grad-CAM`):** Highlights the exact spatial regions of the MRI slice driving the classifier's prediction using the deepest convolutional layer (`conv5_block3_3_conv`).
-- **Pixel-Level Tumor Segmentation (`U-Net`):** 4-level encoder–decoder U-Net (`160×160` grayscale input) that segments tumor boundaries on positive scans, generating binary masks, contour overlays, highlighted area percentages, and detected region counts (with automatic Grad-CAM ROI fallback if segmentation weights are absent).
-- **Clinical Preprocessing & Reporting:** Optional **CLAHE** contrast enhancement, adjustable segmentation and Grad-CAM overlay thresholds, and one-click downloadable **PNG Diagnostic Summary Reports**.
+- **Classifies the scan** as glioma, meningioma, pituitary tumor, or no tumor, using a fine-tuned ResNet50.
+- **Shows the model's attention** with Grad-CAM, a coarse heatmap of the areas that influenced the prediction.
+- **Outlines the tumor** pixel by pixel with a U-Net, and reports its area and the number of regions.
+- **Creates a report** you can download as a PNG.
 
----
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/app-compare.png" alt="Compare view with the input scan, Grad-CAM heatmap, and U-Net outline side by side"></td>
+<td width="50%"><img src="docs/screenshots/report.png" alt="Downloadable PNG report with the finding, probabilities, and three figures"></td>
+</tr>
+<tr>
+<td align="center">Compare view</td>
+<td align="center">Downloadable report</td>
+</tr>
+</table>
 
-## System Pipeline
+## Get started
 
-```mermaid
-flowchart LR
-    A["Input Brain MRI"] --> B["Optional CLAHE Contrast Enhancement"]
-    B --> C["ResNet50 Classifier (224x224)"]
-    C --> D["Class Prediction + Confidence"]
-    C --> E["Grad-CAM Saliency Map"]
-    D -->|"Tumor Detected"| F["U-Net Segmentation (160x160)"]
-    F --> G["Binary Mask, Contours & Area %"]
-    D --> H["Downloadable PNG Diagnostic Report"]
-    E --> H
-    G --> H
-```
-
----
-
-## Project Structure
-
-```text
-brain_tumor_detection/
-├── .streamlit/
-│   └── config.toml                                 # Dark UI theme configuration
-├── app/
-│   └── app.py                                      # Streamlit web application
-├── docs/
-│   └── ARCHITECTURE.md                             # Technical architecture, models & training guide
-├── models/
-│   ├── resnet50_classifier.keras                   # Trained ResNet50 4-class classifier (98.01% test acc)
-│   ├── unet_segmentation.keras                     # Trained 4-level U-Net segmentation model
-│   ├── classifier_meta.json                        # Classifier architecture & preprocessing metadata
-│   └── class_indices.json                          # Class label-to-index mapping
-├── notebooks/
-│   ├── 01_exploratory_data_analysis.ipynb          # Class balance, dimensions & intensity EDA
-│   ├── 02_data_preprocessing.ipynb                 # Augmentation, class weights & config.json export
-│   ├── 03_resnet50_classification_training.ipynb   # ResNet50 two-phase training & fine-tuning pipeline
-│   ├── 04_unet_segmentation_training.ipynb         # 4-level U-Net segmentation training pipeline
-│   ├── 05_model_evaluation_and_gradcam.ipynb       # Test evaluation, Grad-CAM & U-Net verification
-│   └── config.json                                 # Saved preprocessing & class-weight configuration
-├── utils/
-│   ├── __init__.py
-│   ├── gradcam.py                                  # Grad-CAM & ResNet50 preprocessing helpers
-│   └── segmentation.py                             # U-Net inference, CLAHE & Grad-CAM ROI helpers
-├── dataset/                                        # Local MRI dataset (Train / Test, gitignored)
-├── test_samples/                                   # 24 labeled sample MRI scans (gitignored)
-├── .gitignore
-├── packages.txt                                    # System dependencies (libgl1 for OpenCV)
-├── requirements.txt                                # Python dependencies
-├── run_app.bat                                     # One-click Windows Streamlit launcher
-└── README.md
-```
-
----
-
-## Benchmark Results
-
-### Overall Classification Performance (`resnet50_classifier.keras`)
-
-Evaluated on **1,405** stratified test MRI scans across all 4 classes (`glioma`, `meningioma`, `notumor`, `pituitary`) using `keras.applications.resnet50.preprocess_input`:
-
-| Metric | Score |
-|---|---:|
-| **Best Train Accuracy** | **99.69%** |
-| **Best Validation Accuracy** | **98.13%** |
-| **Test Accuracy** | **98.01%** |
-| **Test Precision (Weighted)** | **98.02%** |
-| **Test Recall (Weighted)** | **98.01%** |
-| **Test F1 Score (Weighted)** | **98.00%** |
-
-### Per-Class Test Performance
-
-| Class | Precision | Recall | F1-Score | Support |
-|---|---:|---:|---:|---:|
-| **Glioma** | 0.98 | 0.98 | 0.98 | 324 |
-| **Meningioma** | 0.98 | 0.95 | 0.96 | 329 |
-| **No Tumor** | 0.99 | 0.99 | 0.99 | 400 |
-| **Pituitary** | 0.96 | 1.00 | 0.98 | 352 |
-
----
-
-## Datasets
-
-1. **Classification Dataset (Local `dataset/`):**
-   - **Mendeley Brain Tumor MRI Dataset** (`12,064` images: `9,650` Train / `2,414` Test) — `https://data.mendeley.com/datasets/zwr4ntf94j/5`
-   - **Hugging Face Mirror (Colab Pipeline in `03_resnet50_classification_training.ipynb`):** `Hemg/Brain-Tumor-MRI-Dataset` (`7,023` images, 80/20 stratified split)
-2. **Segmentation Dataset (`04_unet_segmentation_training.ipynb`):**
-   - **Figshare Brain Tumor Dataset (Cheng et al.)** via Hugging Face (`MedOtter/Figshare_Brain_Tumor` — `3,064` T1-CE MRI slices with binary tumor masks)
-
----
-
-## Quick Start (Windows)
-
-### Option A — One-Click Launch
-
-Double-click [`run_app.bat`](run_app.bat) in the project root to start the Streamlit server using the local `brain_tumor_env` virtual environment, then open `http://localhost:8501`.
-
-### Option B — PowerShell Launch
+You need [Python 3.11](https://www.python.org/downloads/) and [Git LFS](https://git-lfs.com/). The trained models (about 324 MB) are stored with Git LFS; without it you get small placeholder files and the app can't load them.
 
 ```powershell
-cd D:\brain_tumor_detection
+git lfs install
+git clone https://github.com/wael-abdellatif/brain_tumor_detection.git
+cd brain_tumor_detection
+py -3.11 -m venv brain_tumor_env
+.\brain_tumor_env\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+Then double-click [`run_app.bat`](run_app.bat), or run:
+
+```powershell
 .\brain_tumor_env\Scripts\python.exe -m streamlit run app/app.py
 ```
 
-### Fresh Setup on Another Machine
+The app opens at `http://localhost:8501`.
 
-```powershell
-git clone https://github.com/wael-abdellatif/brain_tumor_detection.git
-cd brain_tumor_detection
-python -m venv brain_tumor_env
-.\brain_tumor_env\Scripts\Activate.ps1
-pip install -r requirements.txt
+1. Upload a JPG, PNG, or WEBP scan, or open one of the four sample scans.
+2. Select **Analyze scan**.
+3. Switch between **Original**, **Grad-CAM**, **Segmentation**, and **Compare**.
+4. Select **Download report** to save the result.
+
+If the classifier file is missing, the app starts in demo mode: the sample scans show stored results, marked with a "Demo data" label.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[MRI scan] --> B[ResNet50 classifier<br/>224 x 224]
+    B --> C[Class and confidence]
+    B --> D[Grad-CAM heatmap]
+    C -->|Tumor found| E[U-Net segmentation<br/>160 x 160]
+    E --> F[Outline, area, regions]
+    C --> G[PNG report]
+    D --> G
+    F --> G
 ```
 
-Place the trained model artifacts (`resnet50_classifier.keras`, `unet_segmentation.keras`, `classifier_meta.json`, `class_indices.json`) inside `models/` (or train them on Google Colab T4 GPU using notebooks `03` and `04`), then launch the app:
+| Model | Input | Details |
+|---|---|---|
+| ResNet50 classifier | 224 x 224 RGB | ImageNet weights, new classification head, then fine-tuning of the last 40 layers |
+| U-Net segmenter | 160 x 160 grayscale | Four levels with skip connections, trained with a combined BCE and Dice loss |
 
-```powershell
-streamlit run app/app.py
+An optional CLAHE setting enhances contrast before analysis. It is off by default because the models were trained without it. For the full design, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Results
+
+### Classification
+
+Reported from training, on 1,405 held-out test scans:
+
+| Class | Precision | Recall | F1 | Scans |
+|---|---:|---:|---:|---:|
+| Glioma | 0.98 | 0.98 | 0.98 | 324 |
+| Meningioma | 0.98 | 0.95 | 0.96 | 329 |
+| No tumor | 0.99 | 0.99 | 0.99 | 400 |
+| Pituitary | 0.96 | 1.00 | 0.98 | 352 |
+| **Overall accuracy** | | | **98.01%** | **1,405** |
+
+### Segmentation
+
+Measured with the model in this repository on the 542 scans of the Figshare test split, at a 0.50 threshold:
+
+| Tumor type | Mean Dice | Scans |
+|---|---:|---:|
+| Pituitary | 83.7% | 185 |
+| Meningioma | 83.0% | 112 |
+| Glioma | 60.6% | 245 |
+| **All** | **73.1%** (median 86.4%) | **542** |
+
+Mean IoU is 64.6%.
+
+### Known limits
+
+- Glioma outlines are the least reliable; 12.9% of all test scans score below 0.30 Dice.
+- Grad-CAM is a coarse 7 x 7 map. It shows what influenced the classifier, and it often doesn't line up with the tumor itself.
+- The U-Net can mark small false regions on healthy scans, so by default it runs only when the classifier finds a tumor.
+
+## Notebooks
+
+| Notebook | What it covers |
+|---|---|
+| [01 Exploratory data analysis](notebooks/01_exploratory_data_analysis.ipynb) | Class balance, image sizes, and pixel intensity |
+| [02 Data preprocessing](notebooks/02_data_preprocessing.ipynb) | Resizing, augmentation, and class weights |
+| [03 ResNet50 training](notebooks/03_resnet50_classification_training.ipynb) | Two-phase transfer learning |
+| [04 U-Net training](notebooks/04_unet_segmentation_training.ipynb) | Tumor segmentation with Dice and IoU |
+| [05 Evaluation and Grad-CAM](notebooks/05_model_evaluation_and_gradcam.ipynb) | Test metrics, confusion matrix, and heatmaps |
+
+### Datasets
+
+- [Brain Tumor MRI Dataset, Mendeley Data](https://data.mendeley.com/datasets/zwr4ntf94j/5): 12,064 scans, used in notebooks 01 and 02
+- [Brain-Tumor-MRI-Dataset, Hugging Face](https://huggingface.co/datasets/Hemg/Brain-Tumor-MRI-Dataset): 7,023 scans, the download option in notebook 03
+- [Figshare Brain Tumor, Hugging Face](https://huggingface.co/datasets/MedOtter/Figshare_Brain_Tumor): 3,064 scans with tumor masks, used for the U-Net
+
+The datasets aren't included in this repository.
+
+## Project structure
+
+```text
+app/          Streamlit app (app.py) and its interface (ui.py)
+utils/        Grad-CAM and segmentation code
+models/       Trained models and their settings
+notebooks/    Data analysis, training, and evaluation
+assets/       Sample scans and demo results
+design/       Design mockup of the app
+docs/         Architecture guide and screenshots
 ```
 
-### Demo mode
+## Team
 
-If `models/resnet50_classifier.keras` is missing, the app starts in **demo mode**: the four sample scans in `assets/samples/` show stored results from `assets/demo/`, and a "Demo data" label appears in the top bar. Demo mode switches off by itself once the model files are in `models/`; no code changes are needed.
-
-### Using the app
-
-1. Upload an MRI scan from the sidebar, or open one of the sample scans.
-2. Select **Analyze scan** — classification, Grad-CAM, U-Net segmentation, and the report run in one pass.
-3. Switch between **Original**, **Grad-CAM**, **Segmentation**, and **Compare** views; download the PNG report from the findings panel.
-
-The UI layer lives in `app/ui.py` (styles, HTML fragments, report); the static design reference is `design/mockup.html`.
-
----
-
-## Documentation & Notebooks
-
-- See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for end-to-end inference details, preprocessing contracts, model specifications, and training workflows.
-- Run notebooks in [`notebooks/`](notebooks/) sequentially from `01` to `05`.
-
----
+| Name | Area | GitHub |
+|---|---|---|
+| Yousef Mohamed Mostafa | Data analysis and Streamlit app | [@youssefeng12312](https://github.com/youssefeng12312) |
+| Wael Mohamed Abdellatif | ResNet50 training | [@wael-abdellatif](https://github.com/wael-abdellatif) |
+| Marwan Mohamed | Data preprocessing | |
+| Yousef Mohamed Ali Ahmed | U-Net segmentation | |
+| Akram Mahmoud Amer | Evaluation and Grad-CAM | |
 
 ## Disclaimer
 
-> This software is developed strictly for **academic, educational, and research purposes**. Predictions, saliency maps, and segmentation masks must not be used as a substitute for professional medical diagnosis.
+This project is for academic and research use only. It is not a medical device and does not replace a professional diagnosis.

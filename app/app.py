@@ -44,10 +44,12 @@ from utils.gradcam import (  # noqa: E402
     overlay_gradcam,
     preprocess_for_classifier,
 )
+from utils.imaging import load_scan  # noqa: E402
 from utils.segmentation import (  # noqa: E402
     apply_clahe,
     draw_mask_overlay,
     extract_gradcam_roi,
+    load_segmentation_meta,
     segment_tumor_unet,
 )
 
@@ -56,6 +58,7 @@ CLASSIFIER_MODEL_PATH = os.path.join(MODELS_DIR, "resnet50_classifier.keras")
 SEG_MODEL_PATH = os.path.join(MODELS_DIR, "unet_segmentation.keras")
 CLASS_INDICES_PATH = os.path.join(MODELS_DIR, "class_indices.json")
 META_PATH = os.path.join(MODELS_DIR, "classifier_meta.json")
+SEG_META = load_segmentation_meta(os.path.join(MODELS_DIR, "segmentation_meta.json"))
 SAMPLES_DIR = os.path.join(BASE_DIR, "assets", "samples")
 DEMO_DIR = os.path.join(BASE_DIR, "assets", "demo")
 
@@ -138,7 +141,7 @@ def open_upload() -> None:
     if f is None:
         return
     try:
-        img = Image.open(f).convert("RGB")
+        img = load_scan(f)
     except Exception:
         st.toast("That file isn't a readable image. Try a JPG, PNG, or WEBP scan.")
         return
@@ -163,7 +166,7 @@ with st.sidebar:
     with st.expander("Analysis settings"):
         use_clahe = st.toggle("Enhance contrast (CLAHE)", value=False, help="The models were trained without it, so it can change the result.")
         if HAS_SEG_MODEL or DEMO:
-            seg_threshold = st.slider("Outline threshold", 0.25, 0.85, 0.50, 0.05, disabled=DEMO,
+            seg_threshold = st.slider("Outline threshold", 0.10, 0.85, float(SEG_META["threshold"]), 0.05, disabled=DEMO,
                                       help="Higher values keep only the pixels the U-Net is most sure about.")
             seg_only_on_tumor = st.toggle("Outline only when a tumor is found", value=True)
         else:
@@ -218,7 +221,7 @@ def run_analysis(scan: dict, show_step) -> dict:
     seg_img, area, regions, source = None, None, 0, "unet" if seg_model is not None else "gradcam"
     if seg_model is not None:
         if not seg_only_on_tumor or pred_label != "notumor":
-            mask, _, area, regions = segment_tumor_unet(seg_model, working, threshold=seg_threshold, display_size=IMG_SIZE)
+            mask, _, area, regions = segment_tumor_unet(seg_model, working, threshold=seg_threshold, display_size=IMG_SIZE, tta=bool(SEG_META["tta"]))
             # Redraw the same mask at display size so the outline is smooth.
             big = np.array(mask.resize(VIEW_SIZE, Image.Resampling.BICUBIC).filter(ImageFilter.GaussianBlur(5)))
             rgb = np.array(working.convert("RGB").resize(VIEW_SIZE, Image.Resampling.BICUBIC))

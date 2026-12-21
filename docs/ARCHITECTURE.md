@@ -11,6 +11,7 @@ This document describes the modular architecture, preprocessing contracts, model
    - If `models/resnet50_classifier.keras` is missing, the app runs in **demo mode**: the four labeled scans in `assets/samples/` show stored results from `assets/demo/`, and a "Demo data" label appears above the finding. Demo mode ends by itself once the model files are present.
 1. **Image Ingestion & Optional Contrast Enhancement**
    - Accepts `JPG`, `JPEG`, `PNG`, and `WEBP` brain MRI slices via the sidebar uploader, or one of the four sample scans in `assets/samples/`.
+   - `utils/imaging.py::load_scan` opens every scan as 8-bit RGB. 16-bit and float scans are min-max scaled first; Pillow's own conversion would clip them to white.
    - Nothing runs until the user selects **Analyze scan**; that one action runs stages 1–4 in order and shows step-by-step progress. Changing a setting after an analysis re-runs it for the same scan.
    - Optionally applies **CLAHE** (`utils/segmentation.py::apply_clahe`) on the LAB luminance (`L`) channel (`clipLimit=2.0`, `tileGridSize=(8, 8)`) when enabled in the sidebar.
 2. **Stage 1 — 4-Class Classification (`utils/gradcam.py::preprocess_for_classifier`)**
@@ -25,7 +26,8 @@ This document describes the modular architecture, preprocessing contracts, model
    - When `models/unet_segmentation.keras` is available (by default skipped when `pred_label == "notumor"` unless toggled off in the sidebar), `segment_tumor_unet` runs pixel-level segmentation:
      - Converts the MRI to `160×160×1` grayscale (`seg_model.input_shape`).
      - Applies **per-image min-max normalization** `(arr - min) / (max - min + 1e-8)` so 8-bit and higher-bit scans share an identical `[0, 1]` scale.
-     - Predicts the tumor probability map, resizes it to `224×224`, and thresholds it at the sidebar slider (default `0.50`, range `0.25–0.85`).
+     - Resizes with `INTER_AREA` after normalization, the same order as in training.
+     - Predicts all 8 flip/90° views and averages the aligned probability maps (`predict_tumor_probability`), resizes the result to `224×224`, and thresholds it at the sidebar slider (default from `models/segmentation_meta.json`, range `0.10–0.85`).
      - `draw_mask_overlay` renders the semi-transparent coral mask with a coral outline, extracts OpenCV external contours, and computes **Tumor area (%)** and **Regions found**.
    - If `unet_segmentation.keras` is absent, the app falls back to **Grad-CAM ROI Localization** (`extract_gradcam_roi`, default threshold `0.55`).
 5. **Results Display & Report Export (`app/ui.py`)**
@@ -41,10 +43,13 @@ This document describes the modular architecture, preprocessing contracts, model
 |---|---|---|---|
 | `resnet50_classifier.keras` | Production 4-class ResNet50 classifier (**98.01%** test acc) | `(None, 224, 224, 3)` | `keras.applications.resnet50.preprocess_input` |
 | `unet_segmentation.keras` | 4-level Encoder–Decoder U-Net tumor mask segmenter | `(None, 160, 160, 1)` | Per-image `[0, 1]` min-max grayscale |
+| `segmentation_meta.json` | Threshold, 8-view averaging, and test scores that belong to the U-Net file | — | JSON |
 | `classifier_meta.json` | Declares `architecture`, `input_size`, and `preprocess` | — | JSON |
 | `class_indices.json` | Maps class names (`glioma`, `meningioma`, `notumor`, `pituitary`) to indices | — | JSON |
 
 ### Model Design Summary
+
+The U-Net described here is the one currently in `models/`. Notebook 04 now trains its replacement: an EfficientNetV2-S encoder pretrained on ImageNet, `256×256×1` input, per-image Dice loss, and a patient-level validation split. Copy its two output files into `models/`; the app reads the input size, threshold, and averaging setting from them.
 
 - **ResNet50 Classifier (`03_resnet50_classification_training.ipynb`):**
   - ImageNet-pretrained `ResNet50` backbone (`include_top=False`) followed by `GlobalAveragePooling2D`, `BatchNormalization`, `Dense`/`Dropout` layers, and a 4-unit `softmax` output.
@@ -63,10 +68,15 @@ This document describes the modular architecture, preprocessing contracts, model
   - `make_gradcam_heatmap(img_array, model, last_conv_layer_name, pred_index=None)`
   - `overlay_gradcam(original_img, heatmap, alpha=0.45, img_size=(224, 224), cmap_name="inferno")`
   - `apply_gradcam(model, img_path, img_size=(224, 224), alpha=0.45)`
+- **`utils/imaging.py`**
+  - `to_rgb8(img)`
+  - `load_scan(source)`
 - **`utils/segmentation.py`**
+  - `load_segmentation_meta(path)`
+  - `predict_tumor_probability(seg_model, img, tta=True)`
   - `apply_clahe(img)`
   - `draw_mask_overlay(base_rgb, binary_mask, color=(255, 122, 80), contour_color=(255, 122, 80), alpha=0.22, thickness=2)`
-  - `segment_tumor_unet(seg_model, img, threshold=0.5, display_size=(224, 224))`
+  - `segment_tumor_unet(seg_model, img, threshold=0.25, display_size=(224, 224), tta=True)`
   - `extract_gradcam_roi(img, heatmap, threshold=0.55, display_size=(224, 224))`
 
 - **`app/ui.py`** (app presentation layer)
@@ -82,7 +92,7 @@ This document describes the modular architecture, preprocessing contracts, model
 | `01_exploratory_data_analysis.ipynb` | Local | Class balance, image resolution distribution, and pixel intensity EDA |
 | `02_data_preprocessing.ipynb` | Local | ResNet50 data augmentation, balanced class-weight computation, and `config.json` export |
 | `03_resnet50_classification_training.ipynb` | Google Colab T4 / Local | Two-phase ResNet50 training, evaluation, confusion matrix, and artifact export |
-| `04_unet_segmentation_training.ipynb` | Google Colab T4 / Local | 4-level U-Net training on Figshare MRI masks (`dice_bce_loss`) and Dice/IoU evaluation |
+| `04_unet_segmentation_training.ipynb` | Google Colab T4 / Local | U-Net training with a pretrained encoder on Figshare MRI masks, threshold choice, Dice/IoU evaluation, and export of the model with `segmentation_meta.json` |
 | `05_model_evaluation_and_gradcam.ipynb` | Local | Full test-set evaluation, Grad-CAM visual verification, and U-Net sample segmentation check |
 
 ### Runtime & Theme Configuration

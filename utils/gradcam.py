@@ -64,8 +64,10 @@ def make_gradcam_heatmap(
     pooled_grads = tf.reduce_mean(grads, axis=(0, 1, 2))
     heatmap = conv_outputs[0] @ pooled_grads[..., tf.newaxis]
     heatmap = tf.squeeze(heatmap)
-    heatmap = tf.maximum(heatmap, 0) / (tf.math.reduce_max(heatmap) + 1e-8)
-    return heatmap.numpy()
+    heatmap = tf.maximum(heatmap, 0).numpy()
+    # Very confident predictions have gradients near 1e-8, so a fixed epsilon here would fade the map.
+    peak = float(heatmap.max())
+    return heatmap / peak if peak > 0 else heatmap
 
 
 def overlay_gradcam(

@@ -4,15 +4,15 @@
 
 Classify a brain MRI scan, see what the model looked at, and outline the tumor, all in one step.
 
-[![Python](https://img.shields.io/badge/Python-3.11-1F2A36?style=flat-square&logo=python&logoColor=F0B44C)](https://www.python.org/)
-[![TensorFlow](https://img.shields.io/badge/TensorFlow-Keras-1F2A36?style=flat-square&logo=tensorflow&logoColor=F0B44C)](https://www.tensorflow.org/)
-[![Streamlit](https://img.shields.io/badge/Streamlit-App-1F2A36?style=flat-square&logo=streamlit&logoColor=F0B44C)](https://streamlit.io/)
-[![Test accuracy](https://img.shields.io/badge/Test_accuracy-98.01%25-F0B44C?style=flat-square)](#results)
-[![Median Dice](https://img.shields.io/badge/U--Net_median_Dice-86.4%25-F0B44C?style=flat-square)](#results)
+[![Python](https://img.shields.io/badge/Python-3.11-0F4A3C?style=flat-square&logo=python&logoColor=C9F2DD)](https://www.python.org/)
+[![TensorFlow](https://img.shields.io/badge/TensorFlow-Keras-0F4A3C?style=flat-square&logo=tensorflow&logoColor=C9F2DD)](https://www.tensorflow.org/)
+[![Streamlit](https://img.shields.io/badge/Streamlit-App-0F4A3C?style=flat-square&logo=streamlit&logoColor=C9F2DD)](https://streamlit.io/)
+[![Test accuracy](https://img.shields.io/badge/Test_accuracy-98.01%25-FF7A50?style=flat-square)](#results)
+[![Median Dice](https://img.shields.io/badge/U--Net_median_Dice-86.4%25-FF7A50?style=flat-square)](#results)
 
 [Get started](#get-started) | [Results](#results) | [How it works](#how-it-works) | [Notebooks](#notebooks) | [Team](#team) | [Architecture](docs/ARCHITECTURE.md)
 
-<img src="docs/screenshots/app-segmentation.png" alt="The app showing a meningioma found on an axial MRI scan, with the tumor outlined in amber" width="900">
+<img src="docs/screenshots/app-segmentation.png" alt="The app showing a meningioma found on an axial MRI scan, with the tumor outlined in coral" width="900">
 
 </div>
 
@@ -52,11 +52,11 @@ Then double-click [`run_app.bat`](run_app.bat), or run:
 .\brain_tumor_env\Scripts\python.exe -m streamlit run app/app.py
 ```
 
-The app opens at `http://localhost:8501`.
+The app opens at `http://localhost:8501`. The first start can take up to a minute while TensorFlow loads.
 
 1. Upload a JPG, PNG, or WEBP scan, or open one of the four sample scans.
 2. Select **Analyze scan**.
-3. Switch between **Original**, **Grad-CAM**, **Segmentation**, and **Compare**.
+3. Switch between **Original**, **Grad-CAM**, **Tumor outline**, and **Compare**.
 4. Select **Download report** to save the result.
 
 If the classifier file is missing, the app starts in demo mode: the sample scans show stored results, marked with a "Demo data" label.
@@ -141,7 +141,7 @@ utils/        Grad-CAM and segmentation code
 models/       Trained models and their settings
 notebooks/    Data analysis, training, and evaluation
 assets/       Sample scans and demo results
-design/       Design mockup of the app
+design/       Design directions and mockups
 docs/         Architecture guide and screenshots
 ```
 

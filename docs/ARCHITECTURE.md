@@ -8,7 +8,7 @@ This document describes the modular architecture, preprocessing contracts, model
 
 0. **Startup**
    - Sets `TF_ENABLE_ONEDNN_OPTS=0` before TensorFlow is imported: with TF 2.22 on some CPUs the oneDNN path made one ResNet50 prediction take ~25 s instead of under 1 s.
-   - If `models/resnet50_classifier.keras` is missing, the app runs in **demo mode**: the four labeled scans in `assets/samples/` show stored results from `assets/demo/`, and a "Demo data" label appears in the top bar. Demo mode ends by itself once the model files are present.
+   - If `models/resnet50_classifier.keras` is missing, the app runs in **demo mode**: the four labeled scans in `assets/samples/` show stored results from `assets/demo/`, and a "Demo data" label appears above the finding. Demo mode ends by itself once the model files are present.
 1. **Image Ingestion & Optional Contrast Enhancement**
    - Accepts `JPG`, `JPEG`, `PNG`, and `WEBP` brain MRI slices via the sidebar uploader, or one of the four sample scans in `assets/samples/`.
    - Nothing runs until the user selects **Analyze scan**; that one action runs stages 1–4 in order and shows step-by-step progress. Changing a setting after an analysis re-runs it for the same scan.
@@ -20,17 +20,17 @@ This document describes the modular architecture, preprocessing contracts, model
 3. **Stage 2 — Visual Explainability (`utils/gradcam.py`)**
    - `find_last_conv_layer` automatically locates the deepest `Conv2D` or `DepthwiseConv2D` layer (`conv5_block3_3_conv` in ResNet50).
    - `make_gradcam_heatmap` computes class-specific gradients via `tf.GradientTape`, spatially pools feature-map gradients, and normalizes the activation map to `[0, 1]`.
-   - `overlay_gradcam` blends an `inferno` saliency heatmap onto the MRI using the viewer's **Overlay strength** slider (default `alpha=0.45`). A standalone `apply_gradcam` helper is also provided for batch notebook visualization.
+   - `overlay_gradcam` blends an `inferno` saliency heatmap onto the MRI using the viewer's heatmap slider (default `alpha=0.45`). A standalone `apply_gradcam` helper is also provided for batch notebook visualization.
 4. **Stage 3 — Pixel-Level Tumor Segmentation (`utils/segmentation.py`)**
    - When `models/unet_segmentation.keras` is available (by default skipped when `pred_label == "notumor"` unless toggled off in the sidebar), `segment_tumor_unet` runs pixel-level segmentation:
      - Converts the MRI to `160×160×1` grayscale (`seg_model.input_shape`).
      - Applies **per-image min-max normalization** `(arr - min) / (max - min + 1e-8)` so 8-bit and higher-bit scans share an identical `[0, 1]` scale.
      - Predicts the tumor probability map, resizes it to `224×224`, and thresholds it at the sidebar slider (default `0.50`, range `0.25–0.85`).
-     - `draw_mask_overlay` renders the semi-transparent amber mask with a light-amber outline, extracts OpenCV external contours, and computes **Highlighted Area (%)** and **Detected Regions**.
+     - `draw_mask_overlay` renders the semi-transparent coral mask with a coral outline, extracts OpenCV external contours, and computes **Tumor area (%)** and **Regions found**.
    - If `unet_segmentation.keras` is absent, the app falls back to **Grad-CAM ROI Localization** (`extract_gradcam_roi`, default threshold `0.55`).
 5. **Results Display & Report Export (`app/ui.py`)**
-   - The viewer switches between **Original**, **Grad-CAM**, **Segmentation**, and **Compare** (three captioned figures side by side).
-   - The findings panel states the result as a sentence (for example "Meningioma detected, axial view."), with confidence, per-class probabilities, tumor area and region count, and analysis details.
+   - The viewer switches between **Original**, **Grad-CAM**, **Tumor outline**, and **Compare** (three captioned figures side by side).
+   - The findings panel states the result as a sentence (for example "Meningioma found"), with confidence, per-class probabilities, tumor area and region count, and analysis details.
    - `report_png` composites the finding, class probabilities, the three figures, tumor area, and the research disclaimer into a downloadable PNG (`brain_mri_report_<pred_label>.png`).
 
 ---
@@ -65,13 +65,13 @@ This document describes the modular architecture, preprocessing contracts, model
   - `apply_gradcam(model, img_path, img_size=(224, 224), alpha=0.45)`
 - **`utils/segmentation.py`**
   - `apply_clahe(img)`
-  - `draw_mask_overlay(base_rgb, binary_mask, color=(240, 180, 76), contour_color=(255, 214, 140), alpha=0.38)`
+  - `draw_mask_overlay(base_rgb, binary_mask, color=(255, 122, 80), contour_color=(255, 122, 80), alpha=0.22, thickness=2)`
   - `segment_tumor_unet(seg_model, img, threshold=0.5, display_size=(224, 224))`
   - `extract_gradcam_roi(img, heatmap, threshold=0.55, display_size=(224, 224))`
 
 - **`app/ui.py`** (app presentation layer)
-  - `top_bar`, `viewer`, `compare`, `steps`, `findings_panel`, `ready_panel`
-  - `report_png(input_img, gradcam_img, seg_img, seg_caption, r, class_names, arch, scan_name)`
+  - `film`, `compare`, `steps`, `findings`, `message`
+  - `report_png(input_img, gradcam_img, seg_img, seg_note, r, class_names, arch, scan_name, demo=False)`
 
 ---
 
@@ -87,8 +87,8 @@ This document describes the modular architecture, preprocessing contracts, model
 
 ### Runtime & Theme Configuration
 
-- **`.streamlit/config.toml`:** Configures the dark theme (`#121A22` background, `#18212B` panels, `#F0B44C` amber accent, `#E4EAF0` text).
+- **`.streamlit/config.toml`:** Configures the light theme (`#EFF4F0` background, `#12322B` text, `#0F4A3C` main action) and the green sidebar (`#0F4A3C`). The tumor outline is coral (`#FF7A50`).
 - **`app/ui.py`:** Design tokens, page styles, HTML fragments for the viewer and findings panel, and the PNG report. Keep its colors in sync with `config.toml`.
-- **`design/mockup.html`:** Static, clickable design reference for the app layout.
+- **`design/directions.html`:** The three design directions that were compared; the app uses the second one, Theatre green. `design/mockup.html` is the earlier dark design.
 - **`packages.txt`:** Declares `libgl1` for headless OpenCV (`opencv-python-headless`) in Linux container deployments.
 - **`run_app.bat`:** Launches Streamlit on port `8501` using `brain_tumor_env\Scripts\python.exe`.

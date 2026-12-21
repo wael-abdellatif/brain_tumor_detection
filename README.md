@@ -144,6 +144,18 @@ Place the trained model artifacts (`resnet50_classifier.keras`, `unet_segmentati
 streamlit run app/app.py
 ```
 
+### Demo mode
+
+If `models/resnet50_classifier.keras` is missing, the app starts in **demo mode**: the four sample scans in `assets/samples/` show stored results from `assets/demo/`, and a "Demo data" label appears in the top bar. Demo mode switches off by itself once the model files are in `models/`; no code changes are needed.
+
+### Using the app
+
+1. Upload an MRI scan from the sidebar, or open one of the sample scans.
+2. Select **Analyze scan** — classification, Grad-CAM, U-Net segmentation, and the report run in one pass.
+3. Switch between **Original**, **Grad-CAM**, **Segmentation**, and **Compare** views; download the PNG report from the findings panel.
+
+The UI layer lives in `app/ui.py` (styles, HTML fragments, report); the static design reference is `design/mockup.html`.
+
 ---
 
 ## Documentation & Notebooks

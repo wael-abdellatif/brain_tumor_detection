@@ -24,7 +24,8 @@ def apply_clahe(img: Image.Image) -> Image.Image:
 def draw_mask_overlay(
     base_rgb: np.ndarray,
     binary_mask: np.ndarray,
-    color: tuple[int, int, int] = (0, 229, 255),
+    color: tuple[int, int, int] = (240, 180, 76),
+    contour_color: tuple[int, int, int] = (255, 214, 140),
     alpha: float = 0.38,
 ) -> tuple[Image.Image, float, int]:
     """Overlay a binary tumor mask and contour outlines onto an RGB image."""
@@ -35,7 +36,7 @@ def draw_mask_overlay(
         colored[mask_bool] = color
         overlay = cv2.addWeighted(overlay, 1.0, colored, alpha, 0)
         contours, _ = cv2.findContours(binary_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        cv2.drawContours(overlay, contours, -1, (255, 75, 110), 2)
+        cv2.drawContours(overlay, contours, -1, contour_color, 2)
     else:
         contours = []
     area_pct = float(np.mean(mask_bool) * 100.0)
@@ -79,7 +80,7 @@ def extract_gradcam_roi(
     heatmap_resized = cv2.resize(heatmap, display_size, interpolation=cv2.INTER_LINEAR)
     binary_mask = (heatmap_resized >= threshold).astype(np.uint8) * 255
     overlay_img, area_pct, regions = draw_mask_overlay(
-        base_rgb, binary_mask, color=(255, 180, 0), alpha=0.32
+        base_rgb, binary_mask, color=(240, 180, 76), alpha=0.32
     )
 
     overlay_np = np.array(overlay_img)
@@ -87,5 +88,5 @@ def extract_gradcam_roi(
     if contours:
         largest = max(contours, key=cv2.contourArea)
         x, y, bw, bh = cv2.boundingRect(largest)
-        cv2.rectangle(overlay_np, (x, y), (x + bw, y + bh), (0, 229, 255), 2)
+        cv2.rectangle(overlay_np, (x, y), (x + bw, y + bh), (255, 214, 140), 2)
     return Image.fromarray(binary_mask), Image.fromarray(overlay_np), area_pct, regions

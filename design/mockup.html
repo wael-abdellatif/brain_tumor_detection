@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brain MRI analysis — design mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css" rel="stylesheet">
+<style>
+:root{
+  --ink:#0D1319;        /* viewer well */
+  --bg:#121A22;         /* app canvas */
+  --panel:#18212B;      /* side panels */
+  --raised:#1F2A36;     /* controls */
+  --line:#283544;
+  --text:#E4EAF0;
+  --muted:#8C9AAA;
+  --amber:#F0B44C;      /* attention: findings, focus, active state */
+  --amber-ink:#2B1E05;
+  --ok:#6CC59A;
+  --serif:'Source Serif 4',Georgia,serif;
+  --sans:'Instrument Sans',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:14px/1.5 var(--sans);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+
+.app{display:grid;grid-template-rows:56px 1fr;height:100vh;min-height:640px}
+.top{display:flex;align-items:center;gap:16px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+.mark{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:-.01em}
+.mark i{color:var(--amber);font-size:22px}
+.crumb{color:var(--muted);font-size:13px}
+.crumb b{color:var(--text);font-weight:500}
+.top .sp{flex:1}
+.pill{font-size:12px;padding:3px 10px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+.pill.demo{border-color:#5A4A2A;color:var(--amber)}
+.btn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--raised);font-size:13px;font-weight:500}
+.btn:hover{border-color:#3A4A5C}
+.btn.primary{background:var(--amber);border-color:var(--amber);color:var(--amber-ink)}
+.btn.primary:hover{background:#F5C36A}
+.btn[aria-disabled="true"]{opacity:.45;pointer-events:none}
+
+.main{display:grid;grid-template-columns:232px minmax(0,1fr) 340px;min-height:0}
+
+/* left: scans */
+.left{border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.sec{padding:16px}
+.sec h2{font-size:12px;font-weight:500;color:var(--muted);margin:0 0 10px}
+.drop{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:18px 12px;border:1px dashed #3A4A5C;border-radius:10px;color:var(--muted);font-size:12px}
+.drop i{font-size:22px;color:var(--text)}
+.drop b{color:var(--text);font-weight:500;font-size:13px}
+.list{overflow:auto;padding:0 8px 16px;display:flex;flex-direction:column;gap:2px}
+.scan{display:flex;gap:10px;align-items:center;padding:8px;border-radius:8px;border:1px solid transparent;background:none;text-align:left;width:100%}
+.scan:hover{background:var(--raised)}
+.scan[aria-current="true"]{background:var(--raised);border-color:#4A3D22}
+.scan img{width:44px;height:44px;border-radius:6px;object-fit:cover;background:#000}
+.scan .n{font-size:13px;font-weight:500}
+.scan .s{font-size:12px;color:var(--muted)}
+.scan .dot{width:6px;height:6px;border-radius:50%;background:var(--muted);margin-left:auto;flex:none}
+.scan .dot.done{background:var(--ok)}
+
+/* center: viewer */
+.center{display:flex;flex-direction:column;min-height:0;background:var(--bg)}
+.vbar{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:3px}
+.seg button{border:0;background:none;padding:5px 12px;border-radius:6px;font-size:13px;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--raised);color:var(--text);box-shadow:inset 0 -2px 0 var(--amber)}
+.vbar label{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.vbar input[type=range]{accent-color:var(--amber);width:110px}
+.vbar input[type=checkbox]{accent-color:var(--amber)}
+.well{flex:1;min-height:0;background:var(--ink);display:flex;align-items:center;justify-content:center;padding:24px;position:relative}
+.frame{position:relative;height:100%;max-height:620px;aspect-ratio:1;max-width:100%}
+.frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;border-radius:4px}
+.frame .ov{transition:opacity .2s}
+.corner{position:absolute;font-size:11px;color:#6F7D8C;line-height:1.4}
+.corner.tl{left:12px;top:10px}.corner.br{right:12px;bottom:10px;text-align:right}
+.compare{display:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;width:100%;max-width:1000px}
+.compare figure{margin:0}
+.compare img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:4px;display:block}
+.compare figcaption{font-size:12px;color:var(--muted);margin-top:8px}
+.compare figcaption b{color:var(--text);font-weight:500}
+.well.is-compare .frame{display:none}.well.is-compare .compare{display:grid}
+
+/* analysis overlay */
+.run{position:absolute;inset:0;background:rgba(13,19,25,.86);display:none;align-items:center;justify-content:center}
+.run.on{display:flex}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px;min-width:260px}
+.steps li{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:14px}
+.steps .k{width:24px;height:24px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:12px}
+.steps li.now{color:var(--text)}.steps li.now .k{border-color:var(--amber);color:var(--amber)}
+.steps li.ok{color:var(--text)}.steps li.ok .k{background:var(--amber);border-color:var(--amber);color:var(--amber-ink)}
+
+/* right: findings */
+.right{border-left:1px solid var(--line);background:var(--panel);overflow:auto;min-height:0}
+.block{padding:20px;border-bottom:1px solid var(--line)}
+.block h2{font-size:12px;font-weight:500;color:var(--muted);margin:0 0 12px}
+.finding{font-family:var(--serif);font-size:25px;line-height:1.28;font-weight:400;letter-spacing:-.005em;margin:0}
+.finding .cls{color:var(--amber)}
+.conf{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:13px;color:var(--muted)}
+.meter{flex:1;height:4px;background:var(--raised);border-radius:2px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--hit,var(--amber));width:0;transition:width .6s cubic-bezier(.2,.7,.2,1)}
+.probs{display:grid;grid-template-columns:92px 1fr 44px;gap:9px 10px;align-items:center;font-size:13px}
+.probs .bar{height:6px;background:var(--raised);border-radius:3px;overflow:hidden}
+.probs .bar i{display:block;height:100%;background:#4A5A6C;transition:width .6s cubic-bezier(.2,.7,.2,1)}
+.probs .top-row{color:var(--text)}
+.probs .top-row i{background:var(--hit,var(--amber))}
+.probs span:nth-child(3n){text-align:right;color:var(--muted)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.stats div{background:var(--panel);padding:12px}
+.stats small{display:block;font-size:12px;color:var(--muted)}
+.stats b{font-size:20px;font-weight:500}
+.note{font-size:12px;color:var(--muted);margin:12px 0 0}
+.meta{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:12px;color:var(--muted)}
+.meta span:nth-child(2n){color:var(--text);text-align:right}
+.disc{padding:16px 20px;font-size:12px;color:var(--muted)}
+.empty .finding{color:var(--muted)}
+
+@media (max-width:1100px){.main{grid-template-columns:200px minmax(0,1fr) 300px}}
+@media (max-width:860px){
+  .app{height:auto}.main{grid-template-columns:1fr}
+  .left,.right{border:0;border-bottom:1px solid var(--line)}
+  .list{flex-direction:row;overflow-x:auto}.scan{min-width:180px}
+  .well{min-height:380px}.frame{height:340px}
+  .crumb{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="mark"><i class="ti ti-brain" aria-hidden="true"></i>Brain MRI analysis</div>
+    <div class="crumb">Scans / <b id="crumbName">Scan 02</b></div>
+    <div class="sp"></div>
+    <span class="pill demo" title="Model files not found in models/. Results are sample data.">Demo data</span>
+    <button class="btn" id="reportBtn"><i class="ti ti-file-download" aria-hidden="true"></i>Download report</button>
+  </header>
+
+  <div class="main">
+    <aside class="left">
+      <div class="sec">
+        <label class="drop" for="file">
+          <i class="ti ti-upload" aria-hidden="true"></i>
+          <b>Add an MRI scan</b>
+          JPG, PNG or WEBP
+          <input id="file" type="file" accept=".jpg,.jpeg,.png,.webp" hidden>
+        </label>
+      </div>
+      <div class="sec" style="padding-bottom:6px"><h2>Your scans</h2></div>
+      <div class="list" id="list"></div>
+    </aside>
+
+    <main class="center">
+      <div class="vbar">
+        <div class="seg" role="group" aria-label="View">
+          <button data-view="input" aria-pressed="false">Original</button>
+          <button data-view="gradcam" aria-pressed="false">Grad-CAM</button>
+          <button data-view="seg" aria-pressed="true">Segmentation</button>
+          <button data-view="compare" aria-pressed="false">Compare</button>
+        </div>
+        <div style="flex:1"></div>
+        <label>Overlay <input type="range" id="op" min="0" max="100" value="100" step="1"></label>
+        <label><input type="checkbox" id="clahe"> Enhance contrast</label>
+      </div>
+      <div class="well" id="well">
+        <div class="frame">
+          <img id="base" alt="">
+          <img id="ov" class="ov" alt="">
+          <div class="corner tl" id="cornerTL"></div>
+          <div class="corner br">224 × 224 px<br>ResNet50 · U-Net</div>
+        </div>
+        <div class="compare">
+          <figure><img id="c1" alt=""><figcaption><b>Fig. 1</b> Input scan</figcaption></figure>
+          <figure><img id="c2" alt=""><figcaption><b>Fig. 2</b> Grad-CAM: where the classifier looked</figcaption></figure>
+          <figure><img id="c3" alt=""><figcaption id="c3cap"><b>Fig. 3</b> U-Net tumor outline</figcaption></figure>
+        </div>
+        <div class="run" id="run" aria-live="polite">
+          <ol class="steps">
+            <li><span class="k">1</span>Classifying the scan</li>
+            <li><span class="k">2</span>Mapping model attention</li>
+            <li><span class="k">3</span>Outlining the tumor</li>
+            <li><span class="k">4</span>Writing the report</li>
+          </ol>
+        </div>
+      </div>
+    </main>
+
+    <aside class="right" id="right">
+      <div class="block">
+        <h2>Finding</h2>
+        <p class="finding" id="finding"></p>
+        <div class="conf"><div class="meter"><i id="meter"></i></div><span id="confTxt"></span></div>
+      </div>
+      <div class="block">
+        <h2>Probability by class</h2>
+        <div class="probs" id="probs"></div>
+      </div>
+      <div class="block" id="locBlock">
+        <h2>Tumor localization</h2>
+        <div class="stats">
+          <div><small>Tumor area</small><b id="area"></b></div>
+          <div><small>Regions found</small><b id="regions"></b></div>
+        </div>
+        <p class="note" id="locNote">Outline drawn by the U-Net segmentation model at a 0.50 mask threshold.</p>
+      </div>
+      <div class="block">
+        <h2>Analysis details</h2>
+        <div class="meta">
+          <span>Classifier</span><span>ResNet50 · 98.0% test accuracy</span>
+          <span>Attention layer</span><span>conv5_block3_3</span>
+          <span>Segmentation</span><span>U-Net, 160 × 160</span>
+          <span>Contrast</span><span id="metaClahe">Original</span>
+        </div>
+        <button class="btn primary" id="analyze" style="width:100%;justify-content:center;margin-top:18px"><i class="ti ti-player-play" aria-hidden="true"></i>Analyze again</button>
+      </div>
+      <p class="disc">For academic and research use. Not a substitute for a clinical diagnosis.</p>
+    </aside>
+  </div>
+</div>
+
+<script>
+const LABEL={glioma:"Glioma",meningioma:"Meningioma",pituitary:"Pituitary tumor",notumor:"No tumor"};
+const SCANS=[
+  {id:"glioma",     name:"Scan 01",plane:"Coronal",  probs:{glioma:99.2,meningioma:0.5,notumor:0.1,pituitary:0.2},area:0.49,regions:1},
+  {id:"meningioma", name:"Scan 02",plane:"Axial",    probs:{glioma:0.8,meningioma:98.7,notumor:0.2,pituitary:0.3},area:0.66,regions:1},
+  {id:"pituitary",  name:"Scan 03",plane:"Sagittal", probs:{glioma:0.1,meningioma:0.2,notumor:0.1,pituitary:99.6},area:0.40,regions:1},
+  {id:"notumor",    name:"Scan 04",plane:"Axial",    probs:{glioma:0.0,meningioma:0.0,notumor:99.9,pituitary:0.1},area:0,regions:0},
+];
+let cur=1, view="seg";
+const $=id=>document.getElementById(id);
+const img=(s,k)=>`img/${s.id}_${k}.jpg`;
+
+function renderList(){
+  $("list").innerHTML=SCANS.map((s,i)=>{
+    const top=Object.entries(s.probs).sort((a,b)=>b[1]-a[1])[0][0];
+    return `<button class="scan" data-i="${i}" aria-current="${i===cur}">
+      <img src="${img(s,'input')}" alt=""><span><span class="n">${s.name}</span><br><span class="s">${LABEL[top]}</span></span><span class="dot done" title="Analyzed"></span></button>`;
+  }).join("");
+  document.querySelectorAll(".scan").forEach(b=>b.onclick=()=>{cur=+b.dataset.i;analyze();});
+}
+
+function renderView(){
+  const s=SCANS[cur], tumor=s.id!=="notumor";
+  document.querySelectorAll(".seg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.view===view));
+  $("well").classList.toggle("is-compare",view==="compare");
+  $("base").src=img(s,"input");
+  const ovKey= view==="gradcam"?"gradcam": view==="seg"&&tumor?"seg":null;
+  $("ov").style.display=ovKey?"block":"none";
+  if(ovKey) $("ov").src=img(s,ovKey);
+  $("ov").style.opacity=$("op").value/100;
+  $("op").parentElement.style.visibility=ovKey?"visible":"hidden";
+  $("cornerTL").innerHTML=`${s.name}<br>${s.plane} · T1`;
+  $("c1").src=img(s,"input");$("c2").src=img(s,"gradcam");$("c3").src=img(s,"seg");
+  $("c3cap").innerHTML=tumor?"<b>Fig. 3</b> U-Net tumor outline":"<b>Fig. 3</b> Segmentation skipped: no tumor";
+  const f=$("well").querySelector(".frame");f.style.filter=$("clahe").checked?"contrast(1.25) brightness(1.05)":"none";
+}
+
+function renderFindings(){
+  const s=SCANS[cur], e=Object.entries(s.probs).sort((a,b)=>b[1]-a[1]), [top,p]=e[0], tumor=top!=="notumor";
+  $("crumbName").textContent=s.name;
+  $("finding").innerHTML= tumor
+    ? `<span class="cls">${LABEL[top]}</span> detected, ${s.plane.toLowerCase()} view.`
+    : `<span class="cls" style="color:var(--ok)">No tumor</span> found in this scan.`;
+  $("confTxt").textContent=`${p.toFixed(1)}% confidence`;
+  document.documentElement.style.setProperty("--hit",tumor?"var(--amber)":"var(--ok)");
+  $("meter").style.width="0";requestAnimationFrame(()=>requestAnimationFrame(()=>$("meter").style.width=p+"%"));
+  $("probs").innerHTML=e.map(([k,v],i)=>`<span class="${i?"":"top-row"}">${LABEL[k]}</span><span class="bar ${i?"":"top-row"}"><i style="width:0" data-w="${v}"></i></span><span>${v.toFixed(1)}%</span>`).join("");
+  requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelectorAll("#probs i").forEach(i=>i.style.width=Math.max(i.dataset.w,0.6)+"%")));
+  $("area").textContent=tumor?s.area.toFixed(2)+"%":"—";
+  $("regions").textContent=tumor?s.regions:"—";
+  $("locNote").textContent=tumor?"Outline drawn by the U-Net segmentation model at a 0.50 mask threshold.":"Segmentation runs only when a tumor is detected.";
+  $("metaClahe").textContent=$("clahe").checked?"CLAHE enhanced":"Original";
+}
+
+function analyze(){
+  renderList();renderView();
+  const run=$("run"),li=[...run.querySelectorAll("li")];
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches){renderFindings();return;}
+  li.forEach(l=>l.className="");run.classList.add("on");$("analyze").setAttribute("aria-disabled","true");
+  li.forEach((l,i)=>{setTimeout(()=>{if(i)li[i-1].className="ok";l.className="now";},i*380);});
+  setTimeout(()=>{li[3].className="ok";},4*380);
+  setTimeout(()=>{run.classList.remove("on");$("analyze").removeAttribute("aria-disabled");renderFindings();},4*380+260);
+}
+
+document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{view=b.dataset.view;renderView();});
+$("op").oninput=renderView;
+$("clahe").onchange=()=>{renderView();$("metaClahe").textContent=$("clahe").checked?"CLAHE enhanced":"Original";};
+$("analyze").onclick=analyze;
+analyze();
+</script>
+</body>
+</html>

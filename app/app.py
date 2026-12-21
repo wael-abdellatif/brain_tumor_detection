@@ -13,7 +13,7 @@ os.environ.setdefault("TF_ENABLE_ONEDNN_OPTS", "0")
 
 import numpy as np
 import streamlit as st
-from PIL import Image
+from PIL import Image, ImageFilter
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -32,7 +32,8 @@ st.set_page_config(
 st.markdown(ui.CSS, unsafe_allow_html=True)
 
 try:
-    from tensorflow import keras
+    with st.spinner("Starting up. The first start can take up to a minute."):
+        from tensorflow import keras
 except ImportError:
     st.error("TensorFlow isn't installed. Run `pip install -r requirements.txt`, then restart the app.")
     st.stop()
@@ -45,6 +46,7 @@ from utils.gradcam import (  # noqa: E402
 )
 from utils.segmentation import (  # noqa: E402
     apply_clahe,
+    draw_mask_overlay,
     extract_gradcam_roi,
     segment_tumor_unet,
 )
@@ -109,6 +111,7 @@ CLASS_NAMES = load_class_names()
 META = load_meta()
 raw_size = META.get("input_size", [224, 224])
 IMG_SIZE = (int(raw_size[0]), int(raw_size[1]))
+VIEW_SIZE = (IMG_SIZE[0] * 3, IMG_SIZE[1] * 3)  # display only; models and measurements use IMG_SIZE
 MODEL_ARCH = str(META.get("architecture", "ResNet50"))
 HAS_CLASSIFIER = os.path.exists(CLASSIFIER_MODEL_PATH)
 HAS_SEG_MODEL = os.path.exists(SEG_MODEL_PATH)
@@ -145,48 +148,30 @@ def open_upload() -> None:
 
 # ---------- Sidebar: scans and settings ----------
 with st.sidebar:
-    st.markdown('<div class="bt-side-brand">Your scans</div>', unsafe_allow_html=True)
-    st.file_uploader(
-        "Add an MRI scan",
-        type=["jpg", "jpeg", "png", "webp"],
-        key="uploader",
-        on_change=open_upload,
-        label_visibility="collapsed",
-    )
-    st.markdown('<p class="bt-side-h">Sample scans</p>', unsafe_allow_html=True)
+    st.markdown('<div class="bt-brand">Brain MRI analysis</div>', unsafe_allow_html=True)
+    st.file_uploader("Upload a scan", type=["jpg", "jpeg", "png", "webp"], key="uploader", on_change=open_upload)
+    st.write("Sample scans")
     for cls, plane in SAMPLES:
-        c_img, c_btn = st.columns([1, 3], vertical_alignment="center")
-        c_img.image(os.path.join(SAMPLES_DIR, f"{cls}.jpg"), width=44)
         active = ss.scan is not None and ss.scan["key"] == f"sample:{cls}"
-        c_btn.button(
-            f"{ui.label(cls)} · {plane.lower()}",
-            key=f"s_{cls}",
-            on_click=open_sample,
-            args=(cls, plane),
-            type="tertiary" if not active else "secondary",
-            width="stretch",
-        )
+        with st.container(key=f"scan_{'on' if active else 'off'}_{cls}"):
+            c_img, c_btn = st.columns([1, 4], vertical_alignment="center")
+            c_img.image(os.path.join(SAMPLES_DIR, f"{cls}.jpg"), width=40)
+            c_btn.button(ui.label(cls), key=f"s_{cls}", on_click=open_sample, args=(cls, plane), type="tertiary", width="stretch")
 
-    st.divider()
-    st.markdown('<p class="bt-side-h">Analysis settings</p>', unsafe_allow_html=True)
-    use_clahe = st.toggle("Enhance contrast (CLAHE)", value=False)
     seg_threshold = roi_threshold = None
     seg_only_on_tumor = True
-    if HAS_SEG_MODEL or DEMO:
-        seg_threshold = st.slider("U-Net mask threshold", 0.25, 0.85, 0.50, 0.05, disabled=DEMO,
-                                  help="Higher values keep only the pixels the U-Net is most sure about.")
-        seg_only_on_tumor = st.toggle("Segment only when a tumor is found", value=True)
-    else:
-        roi_threshold = st.slider("Grad-CAM region threshold", 0.30, 0.85, 0.55, 0.05,
-                                  help="U-Net model not found, so the tumor region is estimated from Grad-CAM attention.")
-
-    st.divider()
+    with st.expander("Analysis settings"):
+        use_clahe = st.toggle("Enhance contrast (CLAHE)", value=False, help="The models were trained without it, so it can change the result.")
+        if HAS_SEG_MODEL or DEMO:
+            seg_threshold = st.slider("Outline threshold", 0.25, 0.85, 0.50, 0.05, disabled=DEMO,
+                                      help="Higher values keep only the pixels the U-Net is most sure about.")
+            seg_only_on_tumor = st.toggle("Outline only when a tumor is found", value=True)
+        else:
+            roi_threshold = st.slider("Grad-CAM region threshold", 0.30, 0.85, 0.55, 0.05,
+                                      help="The U-Net model wasn't found, so the tumor region is estimated from Grad-CAM.")
     if DEMO:
-        st.caption("Demo mode: model files aren't in `models/` yet, so sample scans show stored results. "
-                   "Add `resnet50_classifier.keras` and `unet_segmentation.keras` to analyze any scan.")
-    else:
-        st.caption(f"{MODEL_ARCH} classifier loaded. " + ("U-Net segmentation loaded." if HAS_SEG_MODEL
-                   else "U-Net not found, using Grad-CAM regions."))
+        st.caption("Add `resnet50_classifier.keras` and `unet_segmentation.keras` to `models/` to analyze your own scans.")
+    st.caption(ui.DISCLAIMER)
 
 params = (use_clahe, seg_threshold, roi_threshold, seg_only_on_tumor)
 
@@ -233,7 +218,11 @@ def run_analysis(scan: dict, show_step) -> dict:
     seg_img, area, regions, source = None, None, 0, "unet" if seg_model is not None else "gradcam"
     if seg_model is not None:
         if not seg_only_on_tumor or pred_label != "notumor":
-            _, seg_img, area, regions = segment_tumor_unet(seg_model, working, threshold=seg_threshold, display_size=IMG_SIZE)
+            mask, _, area, regions = segment_tumor_unet(seg_model, working, threshold=seg_threshold, display_size=IMG_SIZE)
+            # Redraw the same mask at display size so the outline is smooth.
+            big = np.array(mask.resize(VIEW_SIZE, Image.Resampling.BICUBIC).filter(ImageFilter.GaussianBlur(5)))
+            rgb = np.array(working.convert("RGB").resize(VIEW_SIZE, Image.Resampling.BICUBIC))
+            seg_img, _, _ = draw_mask_overlay(rgb, ((big > 127) * 255).astype(np.uint8), thickness=4)
     elif heatmap is not None and pred_label != "notumor":
         _, seg_img, area, regions = extract_gradcam_roi(working, heatmap, threshold=roi_threshold, display_size=IMG_SIZE)
 
@@ -254,29 +243,15 @@ def run_analysis(scan: dict, show_step) -> dict:
 
 # ---------- Main layout ----------
 scan = ss.scan
-st.markdown(ui.top_bar(scan["name"] if scan else None, DEMO), unsafe_allow_html=True)
-
-if DEMO and not HAS_CLASSIFIER and os.path.exists(os.path.join(MODELS_DIR, "unet_segmentation.keras")):
-    st.warning("Found the U-Net model but not `resnet50_classifier.keras`. Add the classifier to leave demo mode.")
-
-col_view, col_info = st.columns([1.6, 1], gap="large")
-
-with col_view:
-    view_slot = st.container()
+col_view, col_info = st.columns([2.2, 1])
+with col_view, st.container(key="stage"):
+    view_slot = st.container(key="viewbar", height=64, border=False)  # kept empty before results so the scan doesn't jump
     stage = st.empty()
-
-with col_info:
-    info_slot = st.container()
+info_slot = col_info.container(key="findings")
 
 if scan is None:
-    stage.markdown(ui.empty_viewer(), unsafe_allow_html=True)
-    with info_slot:
-        st.markdown(
-            '<div class="bt-panel"><div class="bt-block"><p class="bt-h">Finding</p>'
-            '<p class="bt-finding muted">No scan open yet.</p>'
-            '<p class="bt-note">Results appear here after you analyze a scan.</p></div></div>',
-            unsafe_allow_html=True,
-        )
+    stage.markdown(ui.empty_stage(), unsafe_allow_html=True)
+    info_slot.markdown(ui.message("No scan open", "Results appear here after you analyze a scan.", False), unsafe_allow_html=True)
     st.stop()
 
 can_analyze = not (DEMO and scan["sample"] is None)
@@ -284,102 +259,74 @@ result = ss.result if ss.result is not None and ss.result.get("key") == scan["ke
 
 # Settings changed after an analysis: refresh results for the same scan.
 if result is not None and result["params"] != params and can_analyze:
-    with st.spinner("Updating results with the new settings…"):
+    with info_slot, st.spinner("Updating the result with the new settings"):
         result = run_analysis(scan, lambda i: None)
-        result["key"] = scan["key"]
-        ss.result = result
-
-with info_slot:
-    if result is None:
-        st.markdown(ui.ready_panel(scan["name"]), unsafe_allow_html=True)
-        if can_analyze:
-            clicked = st.button("Analyze scan", type="primary", icon=":material/play_arrow:", width="stretch")
-        else:
-            clicked = False
-            st.info("Demo mode can only analyze the sample scans. Add the model files to `models/` to analyze your own.")
-    else:
-        clicked = False
-
-if clicked:
-    def show_step(i: int) -> None:
-        stage.markdown(ui.steps(i), unsafe_allow_html=True)
-
-    result = run_analysis(scan, show_step)
     result["key"] = scan["key"]
     ss.result = result
-    st.rerun()
 
 working = apply_clahe(scan["image"]) if use_clahe else scan["image"]
-base = working.resize(IMG_SIZE)
+base = working.convert("RGB").resize(VIEW_SIZE, Image.Resampling.BICUBIC)
 
 if result is None:
-    stage.markdown(ui.viewer(base, scan["name"], scan["plane"], IMG_SIZE), unsafe_allow_html=True)
+    stage.markdown(ui.film(base, scan["name"]), unsafe_allow_html=True)
+    with info_slot:
+        text = f"{scan['name']} is open. One analysis finds the class, shows the model's attention, and outlines the tumor."
+        st.markdown(ui.message("Ready to analyze", text, False), unsafe_allow_html=True)
+        st.write("")
+        if not can_analyze:
+            st.info("Demo mode can only analyze the sample scans. Add the model files to `models/` to analyze your own.")
+        elif st.button("Analyze scan", type="primary", width="stretch"):
+            result = run_analysis(scan, lambda i: stage.markdown(ui.steps(i), unsafe_allow_html=True))
+            result["key"] = scan["key"]
+            ss.result = result
+            st.rerun()
     st.stop()
 
 # ---------- Results ----------
 pred_label = CLASS_NAMES[int(np.argmax(result["preds"]))]
-tumor = pred_label != "notumor"
+VIEWS = ["Original", "Grad-CAM", "Tumor outline", "Compare"]
 
 with view_slot:
     v1, v2 = st.columns([2.2, 1], vertical_alignment="center")
-    view = v1.segmented_control(
-        "View",
-        ["Original", "Grad-CAM", "Segmentation", "Compare"],
-        default="Segmentation" if tumor else "Grad-CAM",
-        key=f"view_{scan['key']}",
-        label_visibility="collapsed",
-    ) or "Original"
-    alpha = v2.slider("Overlay strength", 0.1, 0.9, 0.45, 0.05, disabled=view in ("Original", "Compare"))
+    with v1.container(key="views"):
+        view = st.segmented_control(
+            "View", VIEWS, default="Tumor outline" if result["seg_img"] is not None else "Original",
+            key=f"view_{scan['key']}", label_visibility="collapsed", required=True,
+        )
+    alpha = 0.45
+    if view == "Grad-CAM":
+        alpha = v2.slider("Heatmap strength", 10, 90, 45, 5, format="Heatmap %d%%", label_visibility="collapsed") / 100
 
 
 def gradcam_view(a: float) -> Image.Image:
     if result["heatmap"] is not None:
-        return overlay_gradcam(working, result["heatmap"], alpha=a, img_size=IMG_SIZE)
+        return overlay_gradcam(base, result["heatmap"], alpha=a, img_size=VIEW_SIZE)
     if result["gradcam_img"] is not None:
-        return Image.blend(base, result["gradcam_img"].resize(IMG_SIZE), min(1.0, a * 2))
+        return Image.blend(base, result["gradcam_img"].resize(VIEW_SIZE), min(1.0, a * 2))
     return base
 
 
-def seg_view(a: float) -> Image.Image | None:
-    if result["seg_img"] is None:
-        return None
-    return Image.blend(base, result["seg_img"].convert("RGB").resize(IMG_SIZE), min(1.0, a * 2))
-
-
-if not tumor and result["seg_img"] is None:
-    seg_caption = "Segmentation skipped: no tumor"
+seg_img = result["seg_img"].resize(VIEW_SIZE) if result["seg_img"] is not None else base
+if result["seg_img"] is None:
+    seg_note = "Skipped: no tumor found" if pred_label == "notumor" else "Not available"
 elif result["seg_source"] == "unet":
-    seg_caption = "U-Net tumor outline"
+    seg_note = "Drawn by the U-Net"
 else:
-    seg_caption = "Grad-CAM region (approximate)"
+    seg_note = "Approximate, from Grad-CAM"
 
 if view == "Compare":
-    stage.markdown(ui.compare(base, gradcam_view(0.45), seg_view(0.45), seg_caption), unsafe_allow_html=True)
+    stage.markdown(ui.compare(base, gradcam_view(0.45), seg_img, seg_note), unsafe_allow_html=True)
 else:
-    if view == "Grad-CAM":
-        shown = gradcam_view(alpha)
-    elif view == "Segmentation":
-        shown = seg_view(alpha) or base
-    else:
-        shown = base
-    stage.markdown(ui.viewer(shown, scan["name"], scan["plane"], IMG_SIZE), unsafe_allow_html=True)
-    if view == "Segmentation" and result["seg_img"] is None:
-        view_slot.caption(seg_caption + ".")
+    shown = {"Grad-CAM": gradcam_view(alpha), "Tumor outline": seg_img}.get(view, base)
+    stage.markdown(ui.film(shown, f"{scan['name']}, {view}"), unsafe_allow_html=True)
 
 with info_slot:
-    st.markdown(
-        ui.findings_panel(result, CLASS_NAMES, MODEL_ARCH, use_clahe, seg_threshold),
-        unsafe_allow_html=True,
-    )
-    report = ui.report_png(base, gradcam_view(0.45), seg_view(0.45), seg_caption, result, CLASS_NAMES, MODEL_ARCH, scan["name"])
-    st.write("")
+    st.markdown(ui.findings(result, CLASS_NAMES, MODEL_ARCH, use_clahe, seg_threshold, DEMO), unsafe_allow_html=True)
     st.download_button(
         "Download report",
-        data=report,
+        data=ui.report_png(base, gradcam_view(0.45), seg_img, seg_note, result, CLASS_NAMES, MODEL_ARCH, scan["name"], DEMO),
         file_name=f"brain_mri_report_{pred_label}.png",
         mime="image/png",
         type="primary",
-        icon=":material/download:",
         width="stretch",
     )
-    st.markdown(f'<p class="bt-disc">{ui.DISCLAIMER}</p>', unsafe_allow_html=True)

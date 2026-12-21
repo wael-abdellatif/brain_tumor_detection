@@ -1,10 +1,19 @@
 [theme]
-base = "dark"
-primaryColor = "#F0B44C"
-backgroundColor = "#121A22"
-secondaryBackgroundColor = "#18212B"
-textColor = "#E4EAF0"
-font = "sans serif"
+base = "light"
+primaryColor = "#0F4A3C"
+backgroundColor = "#EFF4F0"
+secondaryBackgroundColor = "#DDE7E1"
+textColor = "#12322B"
+borderColor = "#CBD9D1"
+baseRadius = "10px"
+font = "'Bricolage Grotesque':https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600&display=swap"
+
+[theme.sidebar]
+primaryColor = "#C9F2DD"
+backgroundColor = "#0F4A3C"
+secondaryBackgroundColor = "#1D6150"
+textColor = "#E3F1EA"
+borderColor = "#2C7462"
 
 [client]
 toolbarMode = "minimal"

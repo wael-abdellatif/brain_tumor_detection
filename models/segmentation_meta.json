@@ -1,0 +1,17 @@
+{
+  "architecture": "U-Net",
+  "input_size": [
+    160,
+    160
+  ],
+  "preprocess": "grayscale, per-image min-max to [0, 1]",
+  "tta": true,
+  "threshold": 0.25,
+  "test_mean_dice": 0.7548,
+  "test_median_dice": 0.8719,
+  "test_dice_by_class": {
+    "glioma": 0.653,
+    "meningioma": 0.847,
+    "pituitary": 0.834
+  }
+}

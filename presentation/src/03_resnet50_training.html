@@ -1,0 +1,82 @@
+<h2>دورك في العرض</h2>
+<p>إنت الجزء التالت وأتقل جزء. بتشرح إزاي درّبنا الموديل اللي بيصنّف الصور: ResNet50 بالـ transfer learning، والتدريب على مرحلتين، والـ callbacks، ومنحنيات التدريب. النوت بوك بتاعك <code>03_resnet50_classification_training.ipynb</code>. أول جزء فيه (الـ generators والـ class weights) مروان شرحه، فابدأ من بناء الموديل. والنتايج على الـ test سيبها لأكرم.</p>
+<p>وانت كمان المرجع لأي سؤال تقني عن الموديلات لو حد من الفريق اتزنق.</p>
+
+<h2>الأرقام المهمة</h2>
+<table>
+<tr><th>البند</th><th>القيمة</th></tr>
+<tr><td>الموديل الأساسي</td><td class="num">ResNet50 (ImageNet weights, include_top=False)</td></tr>
+<tr><td>عدد الطبقات في الموديل النهائي</td><td class="num">182</td></tr>
+<tr><td>إجمالي الـ parameters</td><td class="num">24,777,348</td></tr>
+<tr><td>Trainable بعد الـ fine-tuning</td><td class="num">16,161,540</td></tr>
+<tr><td>Loss</td><td class="num">categorical_crossentropy</td></tr>
+<tr><td>Phase 1</td><td class="num">frozen backbone · Adam 1e-3 · up to 12 epochs</td></tr>
+<tr><td>Phase 2</td><td class="num">last 40 layers unfrozen · Adam 1e-4 · up to 20 epochs</td></tr>
+<tr><td>Best train accuracy</td><td class="num">99.69%</td></tr>
+<tr><td>Best validation accuracy</td><td class="num">98.13%</td></tr>
+<tr><td>Test accuracy</td><td class="num">98.01%</td></tr>
+<tr><td>حجم ملف الموديل</td><td class="num">~229 MB (resnet50_classifier.keras)</td></tr>
+</table>
+<p class="note">أرقام الدقة من الـ README، والنوت بوك نفسه مش محفوظ فيه نتايج. عدد الطبقات والـ parameters من ملف الموديل نفسه.</p>
+
+<h2>شكل الموديل</h2>
+<div class="flow">Input 224×224×3 → ResNet50 (conv layers) → GlobalAveragePooling2D → BatchNorm → Dense 512 ReLU → Dropout 0.5 → Dense 256 ReLU → Dropout 0.3 → Dense 4 Softmax</div>
+<ul>
+<li><b>ResNet50:</b> شبكة فيها 50 طبقة، فكرتها الأساسية الـ <b>residual connections (skip connections)</b>: كل block بيزوّد الدخل بتاعه على الخرج، فالـ gradient بيعدّي بسهولة والشبكة العميقة بتتدرّب من غير مشكلة الـ vanishing gradient.</li>
+<li><b>include_top=False:</b> شلنا طبقة التصنيف الأصلية (اللي بتطلّع 1000 نوع من ImageNet)، وحطينا رأس جديد بيطلّع 4 أنواع.</li>
+<li><b>GlobalAveragePooling2D:</b> بتحوّل خرج آخر طبقة (7×7×2048) لـ vector طوله 2048، بأخد متوسط كل feature map.</li>
+<li><b>BatchNormalization:</b> بتثبّت توزيع القيم، فالتدريب بيبقى أسرع وأثبت.</li>
+<li><b>Dense 512 و 256 + Dropout 0.5 و 0.3:</b> طبقات بتتعلم تركيبات الـ features، والـ Dropout بيقفل نسبة عشوائية من النيورونات أثناء التدريب علشان يقلل الـ overfitting.</li>
+<li><b>Dense 4 + Softmax:</b> بتطلّع 4 احتمالات مجموعها 1، وأعلى واحد هو التصنيف.</li>
+</ul>
+
+<h2>شرح التدريب خطوة بخطوة</h2>
+<h3>المرحلة الأولى: الـ backbone متجمّد</h3>
+<ol>
+<li>بنحمّل ResNet50 بأوزان ImageNet، وبنعمل <code>base_model.trainable = False</code>، فطبقاته متتغيرش.</li>
+<li>بندرّب الرأس الجديد بس، بـ Adam و learning rate <code>1e-3</code>، لحد 12 epoch، ومعاه الـ class weights.</li>
+<li>السبب: الرأس الجديد بيبدأ بأوزان عشوائية. لو درّبنا كل الشبكة من الأول، الـ gradients الكبيرة بتاعته ممكن تبوّظ الأوزان المتعلمة في ResNet50.</li>
+</ol>
+<h3>المرحلة التانية: الـ fine-tuning</h3>
+<ol>
+<li>بنحمّل أحسن checkpoint من المرحلة الأولى.</li>
+<li>بنفك تجميد آخر 40 طبقة بس، والباقي يفضل متجمّد.</li>
+<li>بندرّب بـ learning rate أصغر بعشر مرات <code>1e-4</code>، لحد 20 epoch.</li>
+<li>السبب: الطبقات الأولى بتتعلم حاجات عامة (حواف وأشكال) تنفع لأي صورة، والطبقات الأخيرة بتتعلم حاجات خاصة بالداتا، فبنعدّل الأخيرة بس، وبهدوء علشان منبوّظش اللي اتعلّمه.</li>
+</ol>
+<h3>الـ Callbacks</h3>
+<table>
+<tr><th>Callback</th><th>بيعمل إيه</th><th>الإعداد</th></tr>
+<tr><td>EarlyStopping</td><td>بيوقّف التدريب لو الـ val_loss متحسّنش، وبيرجّع أحسن أوزان</td><td class="num">patience 4 (P1) · 6 (P2)</td></tr>
+<tr><td>ModelCheckpoint</td><td>بيحفظ الموديل كل ما الـ val_accuracy تتحسّن</td><td class="num">save_best_only</td></tr>
+<tr><td>ReduceLROnPlateau</td><td>بيقسم الـ learning rate على 2 لو الـ val_loss وقف</td><td class="num">factor 0.5 · patience 2</td></tr>
+</table>
+<h3>الحفظ</h3>
+<p>في الآخر بيتحفظ 3 ملفات في <code>models/</code>: الموديل <code>resnet50_classifier.keras</code>، و <code>class_indices.json</code> (ترتيب الأنواع)، و <code>classifier_meta.json</code> (المقاس وطريقة الـ preprocessing). التطبيق بيقرا الملفات دي علشان يستخدم نفس الإعدادات.</p>
+<h3>منحنيات التدريب</h3>
+<p>رسمتين: الـ accuracy والـ loss للتدريب والـ validation على المرحلتين ورا بعض، وخط أخضر متقطع عند بداية الـ fine-tuning.</p>
+
+<h2>سكريبت الكلام</h2>
+<div class="script">
+<p>"بدل ما ندرّب موديل من الصفر، استخدمنا Transfer Learning: أخدنا ResNet50 متدرّب على ImageNet، وده أكتر من مليون صورة، فهو عارف يطلّع features زي الحواف والأشكال."</p>
+<p>"ResNet50 فيه 50 طبقة، وميزته الـ skip connections: كل block بيعدّي الدخل بتاعه للخرج مباشرة، وده بيخلّي الشبكة العميقة تتدرّب من غير ما الـ gradient يختفي."</p>
+<p>"شلنا الطبقة الأخيرة بتاعته وحطينا رأس جديد: Global Average Pooling، وبعدها طبقتين Dense فيهم Dropout علشان الـ overfitting، وفي الآخر Softmax بيطلّع احتمال لكل نوع من الأربعة."</p>
+<p>"التدريب كان على مرحلتين. في الأول جمّدنا ResNet50 ودرّبنا الرأس الجديد بس، علشان أوزانه العشوائية متبوّظش اللي الموديل متعلمه. وبعدين فكّينا آخر 40 طبقة ودرّبناهم بـ learning rate أصغر بعشر مرات، علشان الموديل يتأقلم على صور الأشعة."</p>
+<p>"واستخدمنا Early Stopping علشان نوقف لما الموديل يبطّل يتحسّن، و ReduceLROnPlateau علشان نقلل الـ learning rate لما التحسّن يقف. وأحسن دقة validation وصلناها 98.13%."</p>
+</div>
+<div class="handoff">"الموديل ده بيقول لنا نوع الورم. بس إحنا كمان عايزين نعرف الورم فين بالظبط، وده يوسف هيشرحه بالـ U-Net."</div>
+
+<h2>أسئلة متوقعة</h2>
+<div class="qa"><div class="q">ليه ResNet50 ومش VGG16 أو EfficientNet؟</div><div class="a">ResNet50 بيدّي توازن كويس بين العمق والدقة والحجم، والـ skip connections بتخليه سهل في التدريب، وهو من أكتر الموديلات المستخدمة في الـ transfer learning للصور الطبية. ووصلنا بيه لـ 98% على الـ test، فمكانش فيه داعي لموديل أتقل.</div></div>
+<div class="qa"><div class="q">ليه آخر 40 طبقة بالذات؟</div><div class="a">علشان نعدّل الطبقات الأخيرة اللي بتتعلم features خاصة بالداتا، ونسيب الطبقات الأولى (الحواف والأشكال العامة) زي ما هي. ده اختيار عملي بيدّي توازن بين التأقلم على الداتا وتقليل الـ overfitting. الرقم مش مثالي رياضياً.</div></div>
+<div class="qa"><div class="q">ليه الـ learning rate في المرحلة التانية أصغر؟</div><div class="a">لأن الأوزان دي متعلمة كويس بالفعل، فعايزين نعدّلها بخطوات صغيرة. لو الخطوات كبيرة، الموديل ممكن ينسى اللي اتعلمه (catastrophic forgetting).</div></div>
+<div class="qa"><div class="q">الموديل عامل overfitting؟</div><div class="a">الفرق صغير: أحسن train accuracy كانت 99.69%، وأحسن validation كانت 98.13%، والـ test كانت 98.01%. القرب بين الـ validation والـ test معناه إن الموديل بيعمّم كويس. وعندنا Dropout و augmentation و Early Stopping بيقللوا الـ overfitting.</div></div>
+<div class="qa"><div class="q">ليه categorical cross-entropy؟</div><div class="a">لأنه تصنيف متعدد الأنواع (4 أنواع) والـ labels one-hot، والخرج Softmax. ده الـ loss المناسب للحالة دي.</div></div>
+<div class="qa"><div class="q">اتدرّب فين؟ وأخد وقت قد إيه؟</div><div class="a">على Google Colab بـ T4 GPU. جهّز وقت التدريب الفعلي من نسخة Colab قبل المناقشة، لأنه مش متسجّل في النوت بوك.</div></div>
+
+<div class="warn"><b>نقاط حساسة:</b>
+<ul>
+<li><b>الداتا:</b> على Colab، النوت بوك بياخد الداتا من zip على Google Drive لو موجود، ولو مش موجود بينزّل داتا Hugging Face (<code>Hemg/Brain-Tumor-MRI-Dataset</code>، 7,023 صورة) ويقسمها 80/20. عدد صور الـ test في الـ README (1,405) ماشي مع داتا Hugging Face. اتأكد انت استخدمت أنهي داتا فعلاً، واتفق مع أكرم على الرد.</li>
+<li><b>رابط الريبو:</b> الكود بيعمل clone من <code>github.com/nish-debug15/brain_tumor_detection</code>، مش من ريبو الفريق. جهّز رد لو اتسألت عن ده، أو عدّل الرابط قبل المناقشة.</li>
+<li><b>النتايج:</b> النوت بوك مفيهوش outputs محفوظة. لو هتعرض المنحنيات، هات نسخة Colab اللي اتشغّلت فعلاً.</li>
+</ul></div>

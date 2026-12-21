@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Brain Tumor MRI Analysis: Project Documentation</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=block');
+@page { size: A4; margin: 20mm 20mm 20mm; @bottom-left { content: "Brain Tumor MRI Analysis"; font: 8.5pt 'Instrument Sans'; color: #50695F; } @bottom-right { content: counter(page); font: 8.5pt 'Instrument Sans'; color: #50695F; } }
+@page cover { margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } }
+* { box-sizing: border-box; }
+html { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+body { margin: 0; color: #12322B; font: 10.2pt/1.58 'Instrument Sans', sans-serif; }
+.cover { page: cover; height: 297mm; width: 210mm; background: #0B3429; color: #E3F1EA; position: relative; overflow: hidden; break-after: page; }
+.cover img { position: absolute; width: 235mm; right: -62mm; top: -14mm; mix-blend-mode: lighten; }
+.cover .t { position: absolute; left: 20mm; bottom: 74mm; width: 150mm; font: 400 41pt/1.08 'Source Serif 4', serif; letter-spacing: -.015em; }
+.cover .s { position: absolute; left: 20mm; bottom: 54mm; width: 125mm; font-size: 12.5pt; line-height: 1.45; color: #B4D6C7; }
+.cover .m { position: absolute; left: 20mm; right: 20mm; bottom: 18mm; border-top: 1px solid #2C6A58; padding-top: 5mm; font-size: 9.6pt; line-height: 1.6; color: #B4D6C7; display: flex; justify-content: space-between; }
+h1 { font: 400 25pt/1.15 'Source Serif 4', serif; letter-spacing: -.01em; margin: 0 0 6mm; break-before: page; }
+h2 { font-size: 13pt; font-weight: 600; line-height: 1.3; margin: 7.5mm 0 2mm; break-after: avoid; }
+p { margin: 0 0 3mm; orphans: 3; widows: 3; }
+ul, ol { margin: 0 0 3.5mm; padding-left: 5.5mm; } li { margin-bottom: 1.1mm; }
+a { color: #17694F; text-decoration: none; }
+code { font: 9pt Consolas, monospace; background: #EAF1ED; padding: 0 3px; border-radius: 2px; white-space: nowrap; }
+pre { font: 8.8pt/1.5 Consolas, monospace; background: #EAF1ED; border-radius: 4px; padding: 3.5mm 4mm; margin: 0 0 4mm; white-space: pre-wrap; break-inside: avoid; }
+table { width: 100%; border-collapse: collapse; margin: 1mm 0 5mm; font-size: 9.4pt; line-height: 1.42; break-inside: avoid; }
+th { text-align: left; font-weight: 600; border-bottom: 1.4px solid #12322B; padding: 1.4mm 2mm 1.4mm 0; }
+td { border-bottom: 1px solid #CFDCD5; padding: 1.5mm 2mm 1.5mm 0; vertical-align: top; }
+.n { text-align: right; font-variant-numeric: tabular-nums; } th.n { text-align: right; }
+.lead { font: 400 14pt/1.45 'Source Serif 4', serif; margin-bottom: 5mm; }
+figure { margin: 3mm 0 6mm; break-inside: avoid; } figure img { width: 100%; display: block; }
+figcaption { font-size: 8.8pt; line-height: 1.4; color: #50695F; margin-top: 2mm; }
+.chart { width: 100%; display: block; font-family: 'Instrument Sans', sans-serif; }
+.trio { display: grid; grid-template-columns: 26mm repeat(3, 34mm); gap: 1.5mm; align-items: center; font-size: 9pt; } .trio b { font-weight: 600; }
+.trio.h { color: #50695F; margin-bottom: 1mm; }
+.note { background: #FFEBE4; border-radius: 4px; padding: 3mm 4mm; margin: 0 0 5mm; break-inside: avoid; } .note p:last-child { margin: 0; }
+.toc a { display: flex; align-items: baseline; color: #12322B; padding: 2.2mm 0; font-size: 11.5pt; } .toc .dots { flex: 1; border-bottom: 1px solid #CFDCD5; margin: 0 3mm; }
+.ref li { margin-bottom: 2.2mm; }
+</style></head><body>
+
+<section class="cover">
+<img src="img/cover.jpg" alt="">
+<div class="t">Brain Tumor MRI Analysis</div>
+<div class="s">Project documentation: classification, visual explanation, and segmentation of brain MRI scans with deep learning</div>
+<div class="m"><div>Yousef Mohamed Mostafa<br>Wael Mohamed Abdellatif<br>Marwan Mohamed</div><div>Yousef Mohamed Ali Ahmed<br>Akram Mahmoud Amer</div><div style="text-align:right">December 2026<br>Version 1.0</div></div>
+</section>
+
+<div style="font:400 25pt/1.15 'Source Serif 4',serif;margin-bottom:6mm">Contents</div>
+<nav class="toc">[[TOC]]</nav>
+
+<h1 id="summary">Summary</h1>
+<p class="lead">This project takes one brain MRI image and answers three questions: what kind of tumor is it, if any; what did the model look at; and where exactly is the tumor.</p>
+<p>Two deep learning models do the work. A ResNet50 network sorts the scan into glioma, meningioma, pituitary tumor, or no tumor. When it finds a tumor, a U-Net marks the tumor pixel by pixel. Grad-CAM adds a heatmap of the areas that influenced the classifier. A Streamlit application joins these steps behind one button and produces a report that can be downloaded.</p>
+<table><tr><th>Measure</th><th class="n">Result</th><th style="padding-left:8mm">Test data</th></tr>
+<tr><td>Classification accuracy</td><td class="n">98.01%</td><td style="padding-left:8mm">1,405 scans, reported from training</td></tr>
+<tr><td>Segmentation, mean Dice</td><td class="n">73.1%</td><td style="padding-left:8mm">542 scans, measured on the final model</td></tr>
+<tr><td>Segmentation, median Dice</td><td class="n">86.4%</td><td style="padding-left:8mm">Same 542 scans</td></tr>
+<tr><td>Time for a full analysis</td><td class="n">1 to 4 seconds</td><td style="padding-left:8mm">Four sample scans on one 12-thread Windows PC, no GPU</td></tr></table>
+<figure><img src="img/app-segmentation.png" alt="Application result screen"><figcaption>The application after analyzing a meningioma scan. The coral outline is drawn by the U-Net.</figcaption></figure>
+<div class="note"><p>This is an academic project. It is not a medical device, and its output must not replace the judgment of a doctor.</p></div>
+
+<h1 id="intro">1. Introduction</h1>
+<h2>The problem</h2>
+<p>Magnetic resonance imaging (MRI) is one of the main ways to examine the brain without surgery. Reading the images takes training and time, and tumors differ widely in size, position, and contrast. Software that points to a likely class and a likely location can support study and research, as long as it also shows how it reached its answer.</p>
+<h2>Objectives</h2>
+<ol><li>Classify a brain MRI scan into one of four classes.</li><li>Show which parts of the image influenced the classification.</li><li>Outline the tumor and measure its share of the image.</li><li>Offer all of this in an application that needs no programming knowledge.</li></ol>
+<h2>The four classes</h2>
+<table><tr><th style="width:32mm">Class</th><th>Meaning</th></tr>
+<tr><td>Glioma</td><td>Grows from the supporting (glial) cells of the brain. It often blends into healthy tissue, so its edges can be unclear.</td></tr>
+<tr><td>Meningioma</td><td>Grows from the membranes around the brain. It usually has a clear edge.</td></tr>
+<tr><td>Pituitary tumor</td><td>Grows in the pituitary gland at the base of the brain.</td></tr>
+<tr><td>No tumor</td><td>A scan without a visible tumor.</td></tr></table>
+<h2>Scope</h2>
+<p>The system works on single two-dimensional images in JPG, PNG, or WEBP format. It does not read DICOM files or full three-dimensional volumes, and it does not grade tumors or suggest treatment.</p>
+
+<h1 id="overview">2. System overview</h1>
+<p>The application runs four steps in a fixed order. Classification comes first because its result decides whether segmentation is needed.</p>
+<figure>[[PIPELINE]]<figcaption>Path of one scan through the system. Coral steps run only when the classifier finds a tumor.</figcaption></figure>
+<ol><li><b>Classify.</b> The scan is resized to 224 x 224 and passed to ResNet50, which returns a probability for each class.</li>
+<li><b>Explain.</b> Grad-CAM uses the last convolutional layer to build a heatmap for the predicted class.</li>
+<li><b>Segment.</b> If the class is a tumor, the U-Net marks tumor pixels on a 160 x 160 grayscale copy.</li>
+<li><b>Report.</b> The class, probabilities, images, and measurements are placed in one PNG file.</li></ol>
+<h2>Why two models</h2>
+<p>The classifier gives one answer for the whole image and says nothing exact about position. The U-Net gives an answer for every pixel, but it learned only from scans that contain a tumor, so it can mark false regions on a healthy scan. Running the classifier first covers that weakness.</p>
+<h2>Technology</h2>
+<table><tr><th>Library</th><th class="n">Version tested</th><th style="padding-left:8mm">Used for</th></tr>
+<tr><td>Python</td><td class="n">3.11</td><td style="padding-left:8mm">Main language</td></tr>
+<tr><td>TensorFlow and Keras</td><td class="n">2.22 and 3.16</td><td style="padding-left:8mm">Training and running both models</td></tr>
+<tr><td>Streamlit</td><td class="n">1.68</td><td style="padding-left:8mm">Web application</td></tr>
+<tr><td>OpenCV</td><td class="n">5.1</td><td style="padding-left:8mm">Resizing, contrast enhancement, outlines</td></tr>
+<tr><td>scikit-learn</td><td class="n">1.9</td><td style="padding-left:8mm">Class weights, data splits, metrics</td></tr>
+<tr><td>NumPy, pandas, Matplotlib, Pillow</td><td class="n">2.4, 3.1, 3.11, 13.0</td><td style="padding-left:8mm">Data handling, charts, and images</td></tr></table>
+
+<h1 id="data">3. Data</h1>
+<p>The project uses separate data for its two tasks, because the classification images do not come with tumor outlines.</p>
+<table><tr><th>Dataset</th><th class="n">Images</th><th style="padding-left:6mm">Role in the project</th></tr>
+<tr><td>Brain Tumor MRI Dataset, Mendeley Data [1]</td><td class="n">12,064</td><td style="padding-left:6mm">Data analysis and preprocessing (notebooks 01 and 02)</td></tr>
+<tr><td>Brain-Tumor-MRI-Dataset, Hugging Face [2]</td><td class="n">7,023</td><td style="padding-left:6mm">Automatic download option for classifier training (notebook 03)</td></tr>
+<tr><td>Figshare brain tumor dataset [3]</td><td class="n">3,064</td><td style="padding-left:6mm">U-Net training and testing (notebook 04)</td></tr></table>
+<div class="note"><p><b>Which data the 98.01% refers to.</b> The reported test set has 1,405 images. That matches a 20% split of the 7,023-image Hugging Face dataset, and not the 2,414 test images of the Mendeley dataset described below.</p></div>
+<h2>Exploratory analysis of the Mendeley dataset</h2>
+<p>The dataset is divided into 9,650 training images and 2,414 test images, an 80/20 split. The classes are slightly unbalanced: glioma has about 1.6 times as many training images as the no-tumor class.</p>
+<figure>[[TRAIN_BARS]]<figcaption>Training images per class.</figcaption></figure>
+<p>Image sizes also vary. In a sample of 400 images, width ranged from 150 to 680 pixels (mean 434) and height from 168 to 680 (mean 437). These two findings led directly to the class weights and the fixed input size described in the next chapter.</p>
+<figure style="display:grid;grid-template-columns:76mm 1fr;gap:6mm;align-items:end;margin-bottom:0"><img src="img/eda_samples.jpg" alt="Five sample scans from each class"><figcaption>Five scans from each class, from notebook 01. Several healthy scans have a different type of contrast from the tumor scans. A classifier could learn that difference as a shortcut; see chapter 12.</figcaption></figure>
+
+<h1 id="prep">4. Preprocessing</h1>
+<p>Notebook 02 prepares the classification images and saves its settings in <code>notebooks/config.json</code>.</p>
+<table><tr><th style="width:42mm">Step</th><th>Setting</th><th>Reason</th></tr>
+<tr><td>Resize</td><td>224 x 224, three channels</td><td>Input size of ResNet50</td></tr>
+<tr><td>Normalize</td><td><code>resnet50.preprocess_input</code></td><td>Same format as the ImageNet images the network learned from</td></tr>
+<tr><td>Rotate</td><td>Up to 15 degrees</td><td rowspan="4">Small, realistic changes reduce overfitting</td></tr>
+<tr><td>Shift</td><td>Up to 10% in each direction</td></tr><tr><td>Zoom</td><td>Up to 10%</td></tr><tr><td>Flip</td><td>Horizontal only</td></tr>
+<tr><td>Validation split</td><td>20% of the training images</td><td>Checks progress during training</td></tr></table>
+<p>The ResNet50 function changes the channel order from RGB to BGR and subtracts the ImageNet mean of each channel (103.939, 116.779, and 123.68). Dividing by 255 instead would give the pretrained layers values they never saw.</p>
+<h2>Class weights</h2>
+<p>An error on a rare class should cost more than an error on a common one. Each weight is the number of images divided by the number of classes times the images in that class.</p>
+<table><tr><th>Class</th><th class="n">Index</th><th class="n">Weight</th></tr><tr><td>Glioma</td><td class="n">0</td><td class="n">0.799</td></tr><tr><td>Meningioma</td><td class="n">1</td><td class="n">1.105</td></tr><tr><td>No tumor</td><td class="n">2</td><td class="n">1.241</td></tr><tr><td>Pituitary tumor</td><td class="n">3</td><td class="n">0.963</td></tr></table>
+<p>On this dataset the split gives 7,722 training, 1,928 validation, and 2,414 test images. The validation images pass through the same generator as the training images, so they are augmented too. A separate generator without augmentation would be cleaner. The test images are not augmented.</p>
+<h2>Images for the U-Net</h2>
+<p>Each slice is scaled to the range 0 to 1 using its own minimum and maximum, then resized to 160 x 160. Tumor masks are resized with nearest-neighbor sampling so every pixel stays either tumor or background.</p>
+
+<h1 id="classifier">5. Classification model</h1>
+<p>The classifier uses transfer learning. It starts from ResNet50 [4] trained on ImageNet [5], keeps its ability to recognize edges, textures, and shapes, and replaces the final layers with new ones for the four classes.</p>
+<table><tr><th>Layer</th><th>Output</th><th class="n">Parameters</th><th style="padding-left:6mm">Purpose</th></tr>
+<tr><td>ResNet50 base</td><td>7 x 7 x 2,048</td><td class="n">23,587,712</td><td style="padding-left:6mm">Extracts image features</td></tr>
+<tr><td>Global average pooling</td><td>2,048</td><td class="n">0</td><td style="padding-left:6mm">Turns each feature map into one number</td></tr>
+<tr><td>Batch normalization</td><td>2,048</td><td class="n">8,192</td><td style="padding-left:6mm">Steadies training</td></tr>
+<tr><td>Dense, ReLU, dropout 0.5</td><td>512</td><td class="n">1,049,088</td><td style="padding-left:6mm">Combines features</td></tr>
+<tr><td>Dense, ReLU, dropout 0.3</td><td>256</td><td class="n">131,328</td><td style="padding-left:6mm">Combines features</td></tr>
+<tr><td>Dense, softmax</td><td>4</td><td class="n">1,028</td><td style="padding-left:6mm">One probability per class</td></tr>
+<tr><td><b>Total</b></td><td></td><td class="n"><b>24,777,348</b></td><td></td></tr></table>
+<p>ResNet50 is built from residual blocks. Each block adds its input to its output, which gives the training signal a direct path through the network and makes 50 layers practical to train.</p>
+<h2>Training in two phases</h2>
+<table><tr><th style="width:40mm"></th><th>Phase 1</th><th>Phase 2</th></tr>
+<tr><td>Layers trained</td><td>New layers only</td><td>Last 40 layers</td></tr><tr><td>Learning rate (Adam)</td><td>0.001</td><td>0.0001</td></tr><tr><td>Maximum epochs</td><td>12</td><td>20</td></tr><tr><td>Early stopping</td><td>After 4 epochs without improvement</td><td>After 6 epochs without improvement</td></tr></table>
+<p>The new layers start with random weights. Training them alone first protects the pretrained layers from large, unhelpful updates. Phase 2 then adapts the deepest layers to MRI images with a learning rate ten times smaller.</p>
+<p>Both phases use categorical cross-entropy, the class weights from chapter 4, and a batch size of 32. The best model by validation accuracy is saved, and the learning rate is halved after two epochs without a lower validation loss. The notebook is set up for a T4 GPU on Google Colab.</p>
+
+<h1 id="segmentation">6. Segmentation model</h1>
+<p>Segmentation decides, for every pixel, whether it belongs to the tumor. The project uses a U-Net [6], a design made for medical images that works with fairly small datasets.</p>
+<figure>[[UNET]]<figcaption>The U-Net used in this project, with 7,854,913 parameters. Each box holds two 3 x 3 convolutions with batch normalization and ReLU.</figcaption></figure>
+<p>The encoder shrinks the image four times to learn what it contains. The decoder grows it back to find where. Skip connections copy detail from each encoder level to the matching decoder level, which keeps the tumor edge sharp. A final sigmoid layer gives each pixel a tumor probability.</p>
+<h2>Loss function</h2>
+<p>Tumors cover only 1.4% of the pixels in the test scans. A model that marked nothing would still be right on more than 98% of pixels. The loss therefore combines two parts equally:</p>
+<ul><li><b>Binary cross-entropy</b> judges each pixel separately.</li><li><b>Dice loss</b> [7] judges how well the whole predicted shape overlaps the true one.</li></ul>
+<h2>Training</h2>
+<table><tr><th style="width:52mm">Setting</th><th>Value</th></tr>
+<tr><td>Training files</td><td>2,522 slices, with 15% held out for validation in equal class proportions</td></tr>
+<tr><td>Test file</td><td>542 slices from 45 patients, kept separate</td></tr>
+<tr><td>Augmentation</td><td>Horizontal flip and 90-degree rotations, applied to image and mask together</td></tr>
+<tr><td>Optimizer</td><td>Adam, learning rate 0.001, halved after 3 epochs without improvement</td></tr>
+<tr><td>Batch size and epochs</td><td>16, up to 25 epochs, early stopping after 6</td></tr>
+<tr><td>Model saved</td><td>Best validation Dice score</td></tr></table>
+
+<h1 id="gradcam">7. Visual explanation with Grad-CAM</h1>
+<p>A probability alone does not show why the model chose a class. Grad-CAM [8] answers part of that question with a heatmap of the areas that pushed the prediction up.</p>
+<ol><li>Take the output of the last convolutional layer, <code>conv5_block3_3_conv</code>: 2,048 maps of 7 x 7 values.</li><li>Compute how much the predicted class changes with each map.</li><li>Average those changes to get one weight per map.</li><li>Add the weighted maps, keep only positive values, and scale the result to the range 0 to 1.</li><li>Enlarge the map to the size of the scan and lay it over the image.</li></ol>
+<figure><img src="img/app-compare.png" alt="Compare view with input scan, Grad-CAM heatmap and tumor outline"><figcaption>Compare view for one meningioma. The strongest Grad-CAM area is not on the tumor, while the U-Net outline is.</figcaption></figure>
+<h2>How to read the heatmap</h2>
+<p>The original map has only 49 cells, so it shows broad areas and never a tumor edge. It also explains the classifier's decision, not the position of the tumor. In the example above the class is correct, but the strongest attention falls on the other side of the brain. This suggests that the classifier may use general features of the image as well as the tumor. Chapter 12 returns to this point.</p>
+
+<h1 id="results">8. Results</h1>
+<h2>Classification</h2>
+<p>These figures were reported when the model was trained, on 1,405 test images. They were not measured again for this document.</p>
+<table><tr><th>Class</th><th class="n">Precision</th><th class="n">Recall</th><th class="n">F1 score</th><th class="n">Images</th></tr>
+<tr><td>Glioma</td><td class="n">0.98</td><td class="n">0.98</td><td class="n">0.98</td><td class="n">324</td></tr><tr><td>Meningioma</td><td class="n">0.98</td><td class="n">0.95</td><td class="n">0.96</td><td class="n">329</td></tr><tr><td>No tumor</td><td class="n">0.99</td><td class="n">0.99</td><td class="n">0.99</td><td class="n">400</td></tr><tr><td>Pituitary tumor</td><td class="n">0.96</td><td class="n">1.00</td><td class="n">0.98</td><td class="n">352</td></tr></table>
+<p>Overall accuracy is 98.01%. The best training accuracy was 99.69% and the best validation accuracy 98.13%. Validation and test results are close, which is a good sign that the model did not simply memorize its training images. Meningioma is the weakest class: about 5% of its scans were given another label.</p>
+<p><b>Precision</b> is how often a predicted class is right. <b>Recall</b> is how many scans of a class are found. <b>F1</b> balances the two. In medicine, recall matters most for tumors, because a missed tumor is the more serious error.</p>
+<h2>Segmentation</h2>
+<p>These figures were measured for this document with the final U-Net on all 542 test scans, at a threshold of 0.50. The Dice score compares the predicted and true shapes: 100% is a perfect match and 0% means no overlap.</p>
+<figure>[[DICE_BARS]]<figcaption>Mean Dice score by tumor type, on a scale from 0 to 100%.</figcaption></figure>
+<table><tr><th>Measure, all 542 scans</th><th class="n">Value</th><th style="padding-left:8mm">What it means</th></tr>
+<tr><td>Mean Dice</td><td class="n">73.1%</td><td style="padding-left:8mm">Average overlap</td></tr><tr><td>Median Dice</td><td class="n">86.4%</td><td style="padding-left:8mm">Half of the scans score higher</td></tr><tr><td>Mean IoU</td><td class="n">64.6%</td><td style="padding-left:8mm">Stricter overlap measure</td></tr><tr><td>Pixel precision</td><td class="n">82.1%</td><td style="padding-left:8mm">Marked pixels that are tumor</td></tr><tr><td>Pixel recall</td><td class="n">68.9%</td><td style="padding-left:8mm">Tumor pixels that are marked</td></tr><tr><td>Pixel accuracy</td><td class="n">99.3%</td><td style="padding-left:8mm">Misleading here, because most pixels are background</td></tr></table>
+<figure>[[DICE_HIST]]<figcaption>Dice scores of the 542 test scans. Results split into many good outlines and a small group of failures.</figcaption></figure>
+<p>The mean is lower than the median because of that small group. Seventy scans (12.9%) score below 0.30, and 54 of them are gliomas. In 33 scans the U-Net marked nothing at all. Precision above recall shows that the model tends to mark less tumor than there is.</p>
+<figure>
+<div class="trio h"><span></span><span>Scan</span><span>True outline</span><span>U-Net outline</span></div>
+<div class="trio"><span><b>Meningioma</b><br>Dice 0.94</span><img src="img/seg_meningioma_raw.jpg"><img src="img/seg_meningioma_gt.jpg"><img src="img/seg_meningioma_pred.jpg">
+<span><b>Pituitary</b><br>Dice 0.90</span><img src="img/seg_pituitary_raw.jpg"><img src="img/seg_pituitary_gt.jpg"><img src="img/seg_pituitary_pred.jpg">
+<span><b>Glioma</b><br>Dice 0.76</span><img src="img/seg_glioma_raw.jpg"><img src="img/seg_glioma_gt.jpg"><img src="img/seg_glioma_pred.jpg">
+<span><b>Failure</b><br>Glioma<br>Dice 0.05</span><img src="img/seg_miss_raw.jpg"><img src="img/seg_miss_gt.jpg"><img src="img/seg_miss_pred.jpg"></div>
+<figcaption>The first three rows show the median result for each tumor type, not the best one. The last row shows a typical failure. Scans: Figshare test split [3].</figcaption></figure>
+
+<h1 id="app">9. The application</h1>
+<p>The application is built with Streamlit and runs in the browser. Its layout follows a radiology reading station: scans and settings on the left, the image in the center, and the findings on the right. The green comes from surgical scrubs, and coral is reserved for the tumor outline and the selected view.</p>
+<h2>Using it</h2>
+<ol><li>Upload a scan, or open one of the four sample scans.</li><li>Select <b>Analyze scan</b>. Progress is shown for each step.</li><li>Read the finding, its confidence, and the probability of every class.</li><li>Switch the image between Original, Grad-CAM, Tumor outline, and Compare.</li><li>Select <b>Download report</b> to save the result as a PNG file.</li></ol>
+<h2>Settings</h2>
+<table><tr><th style="width:52mm">Setting</th><th class="n">Default</th><th style="padding-left:8mm">Effect</th></tr>
+<tr><td>Enhance contrast (CLAHE)</td><td class="n">Off</td><td style="padding-left:8mm">Raises local contrast [9]. The models were trained without it, and it changes the tumor outline.</td></tr>
+<tr><td>Outline threshold</td><td class="n">0.50</td><td style="padding-left:8mm">From 0.25 to 0.85. A higher value keeps only the most certain pixels.</td></tr>
+<tr><td>Outline only when a tumor is found</td><td class="n">On</td><td style="padding-left:8mm">Prevents false outlines on healthy scans.</td></tr>
+<tr><td>Heatmap strength</td><td class="n">45%</td><td style="padding-left:8mm">Shown in the Grad-CAM view. Changes how strongly the heatmap covers the scan.</td></tr></table>
+<h2>When a model file is missing</h2>
+<ul><li><b>No classifier:</b> the application starts in demo mode. Sample scans show stored results with a "Demo data" label, and uploaded scans cannot be analyzed.</li><li><b>No U-Net:</b> the tumor area is estimated from the Grad-CAM heatmap and marked as approximate.</li></ul>
+<figure style="width:50%;margin-bottom:0"><img src="img/report.png" alt="Downloaded report"><figcaption>The report a user downloads after an analysis.</figcaption></figure>
+
+<h1 id="code">10. Code structure</h1>
+<table><tr><th style="width:58mm">File or folder</th><th>Contents</th></tr>
+<tr><td><code>app/app.py</code></td><td>Page flow, settings, loading of models, and the analysis steps</td></tr><tr><td><code>app/ui.py</code></td><td>Styles, page elements, and the PNG report</td></tr><tr><td><code>utils/gradcam.py</code></td><td>Classifier preprocessing and Grad-CAM</td></tr><tr><td><code>utils/segmentation.py</code></td><td>Contrast enhancement, U-Net prediction, and outlines</td></tr><tr><td><code>models/</code></td><td>Both trained models, class order, and input settings</td></tr><tr><td><code>notebooks/</code></td><td>Five notebooks, from data analysis to evaluation</td></tr><tr><td><code>assets/</code></td><td>Sample scans and stored demo results</td></tr><tr><td><code>design/directions.html</code></td><td>The design directions that were compared</td></tr></table>
+<h2>Main functions</h2>
+<table><tr><th style="width:58mm">Function</th><th>What it does</th></tr>
+<tr><td><code>run_analysis</code></td><td>Runs all steps for one scan and returns the results</td></tr><tr><td><code>preprocess_for_classifier</code></td><td>Resizes and normalizes a scan for ResNet50</td></tr><tr><td><code>make_gradcam_heatmap</code></td><td>Builds the 7 x 7 attention map for a class</td></tr><tr><td><code>overlay_gradcam</code></td><td>Colors the map and lays it over the scan</td></tr><tr><td><code>segment_tumor_unet</code></td><td>Returns the mask, the outlined image, the tumor area, and the number of regions</td></tr><tr><td><code>extract_gradcam_roi</code></td><td>Estimates the tumor area when the U-Net is missing</td></tr><tr><td><code>report_png</code></td><td>Draws the downloadable report</td></tr></table>
+<h2>Notebooks</h2>
+<table><tr><th style="width:12mm">No.</th><th style="width:62mm">Topic</th><th>Output</th></tr>
+<tr><td>01</td><td>Exploratory data analysis</td><td>Class counts, image sizes, and intensity charts</td></tr><tr><td>02</td><td>Preprocessing</td><td><code>config.json</code></td></tr><tr><td>03</td><td>ResNet50 training</td><td><code>resnet50_classifier.keras</code></td></tr><tr><td>04</td><td>U-Net training</td><td><code>unet_segmentation.keras</code></td></tr><tr><td>05</td><td>Evaluation and Grad-CAM</td><td>Metrics, confusion matrix, and heatmaps</td></tr></table>
+
+<h1 id="install">11. Installation and troubleshooting</h1>
+<p>The steps below are for Windows. You need <a href="https://www.python.org/downloads/">Python 3.11</a>, <a href="https://git-lfs.com/">Git LFS</a>, and about 324 MB for the models, plus space for the Python libraries.</p>
+<pre>git lfs install
+git clone https://github.com/wael-abdellatif/brain_tumor_detection.git
+cd brain_tumor_detection
+py -3.11 -m venv brain_tumor_env
+.\brain_tumor_env\Scripts\python.exe -m pip install -r requirements.txt</pre>
+<p>Start the application by opening <code>run_app.bat</code>, or with this command:</p>
+<pre>.\brain_tumor_env\Scripts\python.exe -m streamlit run app/app.py</pre>
+<p>Then open <code>http://localhost:8501</code> in a browser.</p>
+<h2>Common problems</h2>
+<table><tr><th style="width:52mm">What you see</th><th>Likely cause</th><th>What to do</th></tr>
+<tr><td>"Demo data" above the finding</td><td>The classifier file is missing</td><td>Put <code>resnet50_classifier.keras</code> in <code>models/</code> and restart</td></tr>
+<tr><td>An error while loading a model, and model files of about 1 KB</td><td>The repository was cloned without Git LFS</td><td>Run <code>git lfs install</code>, then <code>git lfs pull</code></td></tr>
+<tr><td>TensorFlow does not install</td><td>Unsupported Python version</td><td>Create the environment again with Python 3.11</td></tr>
+<tr><td>A slow start or first analysis</td><td>TensorFlow and the models are loading</td><td>Wait up to a minute; later scans are faster</td></tr>
+<tr><td>Port 8501 is in use</td><td>The application is already running</td><td>Close the other window, or add <code>--server.port 8502</code></td></tr></table>
+<h2>Running the notebooks</h2>
+<p>The classification datasets are not part of the repository. Place the images in <code>dataset/Train</code> and <code>dataset/Test</code>, with one folder per class. Notebook 04 downloads its own data.</p>
+<h2>Speed on some processors</h2>
+<p>On the test computer, one ResNet50 prediction first took about 25 seconds. The cause was oneDNN, an optimization in TensorFlow 2.22 that performed badly on that processor. The application turns it off with <code>TF_ENABLE_ONEDNN_OPTS=0</code> before TensorFlow loads, and one prediction now takes about one second.</p>
+
+<h1 id="testing">12. Testing and limitations</h1>
+<h2>What was tested</h2>
+<table><tr><th>Check</th><th>Result</th></tr>
+<tr><td>Four sample scans with the real models, with and without CLAHE</td><td>All eight classified correctly</td></tr>
+<tr><td>Full analysis in the browser, all views, and report download</td><td>Worked without errors</td></tr>
+<tr><td>Uploading an image file through the browser</td><td>Accepted and classified correctly</td></tr>
+<tr><td>U-Net on 542 test scans</td><td>Mean Dice 73.1%</td></tr></table>
+<p>The sample scans come from the project's own showcase image, so they show that the software works; they are not evidence of accuracy. The project has no automated tests, and the installation steps have not been tried on a second computer.</p>
+<h2>Limitations</h2>
+<ul><li><b>Classification accuracy was not repeated.</b> The 98.01% comes from the training record, and the notebooks were saved without their outputs.</li>
+<li><b>Images were split at random, not by patient.</b> If one patient has several slices, some may appear in both training and test data, which would make the accuracy look better than it is.</li>
+<li><b>The classifier may use shortcuts.</b> Some healthy scans differ in contrast type from the tumor scans, and Grad-CAM often points away from the tumor.</li>
+<li><b>Glioma outlines are weak.</b> Mean Dice is 60.6%, against about 83% for the other two types.</li>
+<li><b>High confidence is not certainty.</b> The model must choose one of four classes, even for an image that is not a brain scan.</li>
+<li><b>No clinical testing.</b> The system was not tested on data from a new hospital or reviewed by a radiologist.</li></ul>
+<h2>Future work</h2>
+<ul><li>Repeat the evaluation with patients kept separate between training and test data.</li><li>Test on scans from another source, and check how classification changes when contrast type is balanced.</li><li>Improve glioma outlines with a pretrained encoder and more training data.</li><li>Reject images that are not brain MRI scans.</li><li>Support DICOM files and three-dimensional volumes.</li></ul>
+
+<h1 id="team">13. Team and references</h1>
+<table><tr><th>Name</th><th>Area</th><th>GitHub</th></tr>
+<tr><td>Yousef Mohamed Mostafa</td><td>Data analysis and Streamlit application</td><td><a href="https://github.com/youssefeng12312">youssefeng12312</a></td></tr>
+<tr><td>Wael Mohamed Abdellatif</td><td>ResNet50 training</td><td><a href="https://github.com/wael-abdellatif">wael-abdellatif</a></td></tr>
+<tr><td>Marwan Mohamed</td><td>Data preprocessing</td><td></td></tr><tr><td>Yousef Mohamed Ali Ahmed</td><td>U-Net segmentation</td><td></td></tr><tr><td>Akram Mahmoud Amer</td><td>Evaluation and Grad-CAM</td><td></td></tr></table>
+<p>Source code: <a href="https://github.com/wael-abdellatif/brain_tumor_detection">github.com/wael-abdellatif/brain_tumor_detection</a></p>
+<h2>References</h2>
+<ol class="ref" style="padding-left:7mm">
+<li>Brain Tumor MRI Dataset. Mendeley Data, version 5. <a href="https://data.mendeley.com/datasets/zwr4ntf94j/5">data.mendeley.com/datasets/zwr4ntf94j/5</a></li>
+<li>Brain-Tumor-MRI-Dataset. Hugging Face. <a href="https://huggingface.co/datasets/Hemg/Brain-Tumor-MRI-Dataset">huggingface.co/datasets/Hemg/Brain-Tumor-MRI-Dataset</a></li>
+<li>J. Cheng. Brain tumor dataset. Figshare, 2017. <a href="https://doi.org/10.6084/m9.figshare.1512427">doi.org/10.6084/m9.figshare.1512427</a>. Used through <a href="https://huggingface.co/datasets/MedOtter/Figshare_Brain_Tumor">huggingface.co/datasets/MedOtter/Figshare_Brain_Tumor</a></li>
+<li>K. He, X. Zhang, S. Ren, and J. Sun. Deep residual learning for image recognition. CVPR, 2016. <a href="https://arxiv.org/abs/1512.03385">arxiv.org/abs/1512.03385</a></li>
+<li>O. Russakovsky et al. ImageNet large scale visual recognition challenge. International Journal of Computer Vision, 2015. <a href="https://arxiv.org/abs/1409.0575">arxiv.org/abs/1409.0575</a></li>
+<li>O. Ronneberger, P. Fischer, and T. Brox. U-Net: convolutional networks for biomedical image segmentation. MICCAI, 2015. <a href="https://arxiv.org/abs/1505.04597">arxiv.org/abs/1505.04597</a></li>
+<li>F. Milletari, N. Navab, and S.-A. Ahmadi. V-Net: fully convolutional neural networks for volumetric medical image segmentation. 3DV, 2016. <a href="https://arxiv.org/abs/1606.04797">arxiv.org/abs/1606.04797</a></li>
+<li>R. R. Selvaraju et al. Grad-CAM: visual explanations from deep networks via gradient-based localization. ICCV, 2017. <a href="https://arxiv.org/abs/1610.02391">arxiv.org/abs/1610.02391</a></li>
+<li>K. Zuiderveld. Contrast limited adaptive histogram equalization. Graphics Gems IV, 1994.</li></ol>
+</body></html>

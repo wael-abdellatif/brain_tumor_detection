@@ -2,12 +2,25 @@
 
 from __future__ import annotations
 
+import json
+import os
+
 import cv2
 import numpy as np
 from PIL import Image
 from tensorflow import keras
 
 DEFAULT_DISPLAY_SIZE = (224, 224)
+DEFAULT_THRESHOLD = 0.25  # tuned for the 8-view average; see models/segmentation_meta.json
+
+
+def load_segmentation_meta(path: str) -> dict:
+    """Read the settings that belong to the U-Net file, with defaults if the file is missing."""
+    meta = {"architecture": "U-Net", "threshold": DEFAULT_THRESHOLD, "tta": True}
+    if os.path.exists(path):
+        with open(path, "r", encoding="utf-8") as f:
+            meta.update(json.load(f))
+    return meta
 
 
 def apply_clahe(img: Image.Image) -> Image.Image:
@@ -44,24 +57,37 @@ def draw_mask_overlay(
     return Image.fromarray(overlay), area_pct, len(contours)
 
 
+def predict_tumor_probability(seg_model: keras.Model, img: Image.Image, tta: bool = True) -> np.ndarray:
+    """Return the U-Net tumor probability map at the model's input size.
+
+    With tta=True the scan is predicted in all 8 flip/90-degree orientations (the same ones used
+    as training augmentation) and the aligned maps are averaged.
+    """
+    _, h, w, c = seg_model.input_shape
+    # Same order as training: normalize at full resolution, then area-resize.
+    arr = np.array(img.convert("L" if c == 1 else "RGB"), dtype=np.float32)
+    arr = (arr - arr.min()) / (arr.max() - arr.min() + 1e-8)
+    arr = cv2.resize(arr, (w, h), interpolation=cv2.INTER_AREA).reshape(h, w, c)
+
+    if not tta or h != w:
+        return seg_model.predict(arr[np.newaxis], verbose=0)[0, :, :, 0]
+
+    views = [np.rot90(a, k) for a in (arr, arr[:, ::-1]) for k in range(4)]
+    probs = seg_model.predict(np.stack(views), verbose=0)[..., 0]
+    aligned = [np.rot90(p, -(i % 4)) for i, p in enumerate(probs)]
+    aligned = [p if i < 4 else p[:, ::-1] for i, p in enumerate(aligned)]
+    return np.mean(aligned, axis=0).astype(np.float32)
+
+
 def segment_tumor_unet(
     seg_model: keras.Model,
     img: Image.Image,
-    threshold: float = 0.5,
+    threshold: float = DEFAULT_THRESHOLD,
     display_size: tuple[int, int] = DEFAULT_DISPLAY_SIZE,
+    tta: bool = True,
 ) -> tuple[Image.Image, Image.Image, float, int]:
     """Predict a pixel-level tumor mask using a trained U-Net model."""
-    _, h, w, c = seg_model.input_shape
-    if c == 1:
-        arr = np.array(img.convert("L").resize((w, h)), dtype=np.float32)
-        arr = (arr - arr.min()) / (arr.max() - arr.min() + 1e-8)
-        inp = np.expand_dims(arr, axis=(0, -1))
-    else:
-        arr = np.array(img.convert("RGB").resize((w, h)), dtype=np.float32)
-        arr = (arr - arr.min()) / (arr.max() - arr.min() + 1e-8)
-        inp = np.expand_dims(arr, axis=0)
-
-    pred_prob = seg_model.predict(inp, verbose=0)[0, :, :, 0]
+    pred_prob = predict_tumor_probability(seg_model, img, tta=tta)
     prob_resized = cv2.resize(pred_prob, display_size, interpolation=cv2.INTER_LINEAR)
     binary_mask = (prob_resized >= threshold).astype(np.uint8) * 255
 

@@ -25,3 +25,8 @@ __pycache__/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Kept on this computer only
+private/
+slides/
+.claude/
